@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Streaming services: a chart's songs you don't own (UK and US number ones, your chart files, Drift's charts) are found on Qobuz, TIDAL, Deezer or Spotify (Spotty) through their own plugins, when one is installed and signed in, and played in their place, in the chart's order. The services are asked in the order set (Qobuz, TIDAL, Deezer, Spotify unless changed; any can be set to Never), until one has the same song (the same matching as the library's, released nearest the chart's year). What is found is kept a day, what isn't an hour. Set in the Radio & Charts menu and on the settings page; Off asks none. A start now answers once its first track is queued, and when none of a start's songs is found, it ends and says so.
 - repo.xml, for installing from Lyrion's Manage Plugins: points at v0.0.1's AudioTimeMachine.zip and its sha1.
 
 ## v0.0.1

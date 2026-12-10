@@ -4,8 +4,9 @@ package Plugins::AudioTimeMachine::Resolver;
 # index read-only, chooses for the job's mode, puts bumpers between years, and answers the manifest the plugin loads.
 #   run($job, $http)   { status => 'ok', epoch_id, client_id, mode, target_date, items => [...], found, missing, note,
 #                        label } or { status => 'error', error }
-#   items: { type => 'track', track_id, date, label } and { type => 'interstitial', text, file } (file: a spoken
-#   bumper's FLAC or WAV, when a speech program is there)
+#   items: { type => 'track', track_id, date, label }, { type => 'interstitial', text, file } (file: a spoken
+#   bumper's FLAC or WAV, when a speech program is there) and, when the job says [services], { type => 'search',
+#   artist, title, year, date, label } for a chart song the library hasn't (the plugin asks Services.pm for it)
 # Modes: on_this_day, drift (source library, charts or hybrid), station, chart (chart files, else Wikipedia's
 # number ones for the region).
 
@@ -30,19 +31,27 @@ sub _date {
 
 sub _track { my ($r, $label) = @_; { type => 'track', track_id => $r->{track_id}, date => _date($r), ($label ? (label => $label) : ()) } }
 
-# The chart's entries found in the library, in its order, each once.
+# The chart's entries found in the library, in its order, each once; with [services], those it hasn't as searches.
 sub _fromChart {
 	my ($dbh, $job, $chart) = @_;
 	my ($filter, @bind) = Plugins::AudioTimeMachine::Pick::_filter($job);
 	my (@items, %seen, $missing);
+	$seen{$_}++ for @{ $job->{exclude_songs} || [] };   # songs a service has played already in this start
 	my $region = uc($job->{region} || 'UK');
 	for my $e (@{ $chart->{entries} }) {
 		my ($y, $m, $d) = split /-/, $e->{date};
 		my $t = Plugins::AudioTimeMachine::Match::find($dbh, $e->{artist}, $e->{title}, $y, $filter, @bind);
-		unless ($t && !$seen{ $t->{track_id} }++) { $missing++ unless $t; next }
 		my $label = $chart->{source} eq 'csv'
 			? sprintf('#%d %s Chart, %s %d', $e->{position} || 0, $region, $MONTH3{ $m + 0 }, $y)
 			: sprintf('%s #1, %s %d', $region, $MONTH3{ $m + 0 }, $y);
+		if (!$t) {
+			$missing++;
+			# not in the library: a streaming service is asked for it, when one is signed in (Services.pm)
+			push @items, { type => 'search', artist => $e->{artist}, title => $e->{title}, year => 0 + $y, date => $e->{date},
+				label => $label, chart_date => $e->{date} } if $job->{services} && !$seen{ lc "s:$e->{artist}\t$e->{title}" }++;   # PlayerState::songKey
+			next;
+		}
+		next if $seen{ $t->{track_id} }++;
 		push @items, { %{ _track($t, $label) }, chart_date => $e->{date} };
 	}
 	return (\@items, $missing || 0);

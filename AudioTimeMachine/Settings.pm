@@ -2,8 +2,8 @@ package Plugins::AudioTimeMachine::Settings;
 
 # THE PLUGIN'S SETTINGS PAGE (Settings > Plugins > Audio Time-Machine, spec v2 §4): On This Day's and Drift's defaults,
 # the genres each leaves out (Lyrion's genres as checkboxes), bumpers and the speech program, the chart sources
-# (Wikipedia, with its licence, and a folder of chart files) and MusicBrainz; the date index's state, and building it
-# again. The same prefs as the app's menus. What is sent is checked first: a value that isn't one keeps what was set.
+# (Wikipedia, with its licence, and a folder of chart files) and MusicBrainz; the streaming services asked for what
+# the library hasn't, and in what order; the date index's state, and building it again. The same prefs as the app's menus. What is sent is checked first: a value that isn't one keeps what was set.
 #   clean(\%params)   the sent values made what the prefs keep
 
 use strict;
@@ -13,11 +13,14 @@ use Plugins::AudioTimeMachine::Dates;
 use Plugins::AudioTimeMachine::Indexing;
 use Plugins::AudioTimeMachine::Jobs;
 use Plugins::AudioTimeMachine::Menu;
+use Plugins::AudioTimeMachine::ServiceApi;
 
 my @PREFS = qw(otd_unit otd_order otd_limit otd_album_limit year_span excluded_genres interstitials interstitial_freq tts piper_model
-	drift_start drift_rate drift_source drift_window_days drift_own_genres drift_excluded_genres chart_region chart_count wiki charts_dir musicbrainz dsp);
+	drift_start drift_rate drift_source drift_window_days drift_own_genres drift_excluded_genres chart_region chart_count wiki charts_dir musicbrainz dsp
+	svc_share svc_qobuz svc_tidal svc_deezer svc_spotify);
 my %ENUM = (
-	(map { ($_ => [ map { $_->[0] } @{ $Plugins::AudioTimeMachine::Menu::CHOICES{$_} } ]) } qw(otd_unit year_span drift_rate drift_source chart_region dsp)),
+	(map { ($_ => [ map { $_->[0] } @{ $Plugins::AudioTimeMachine::Menu::CHOICES{$_} } ]) } qw(otd_unit year_span drift_rate drift_source chart_region dsp
+		svc_share svc_qobuz svc_tidal svc_deezer svc_spotify)),
 	otd_order => [qw(shuffle chronological)], tts => ['auto', 'espeak-ng', 'espeak', 'piper', 'off'],
 );
 my %INT = (otd_limit => [1, 200], otd_album_limit => [1, 20], interstitial_freq => [1, 20], drift_window_days => [1, 60], chart_count => [1, 100]);
@@ -62,6 +65,7 @@ sub handler {
 	$params->{tts_found} = $tts ? $tts->{engine} . ($tts->{sox} ? ' (with SoX)' : '') : '';
 	my $dir = $now->('charts_dir') // '';
 	$params->{charts_dir_missing} = length($dir) && !-d $dir ? 1 : 0;
+	$params->{services} = { %Plugins::AudioTimeMachine::ServiceApi::NAME };
 	$params->{choices} = { map { ($_ => [ map { { value => $_->[0], label => $_->[1] } } @{ $Plugins::AudioTimeMachine::Menu::CHOICES{$_} } ]) } keys %Plugins::AudioTimeMachine::Menu::CHOICES };
 	Plugins::AudioTimeMachine::Indexing::start() if $params->{saveSettings} && $params->{reindex};
 	$params->{index} = Plugins::AudioTimeMachine::Indexing::status();

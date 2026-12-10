@@ -31,6 +31,7 @@ sub menu {
 		{ name => 'The Chart for a Date (YYYY-MM-DD)', type => 'search', url => \&chartFor },
 		Plugins::AudioTimeMachine::Menu::setting('Chart', 'chart_region'),
 		Plugins::AudioTimeMachine::Menu::setting('Era Sound (experimental)', 'dsp'),
+		Plugins::AudioTimeMachine::Menu::setting('Streaming Services', 'svc_share'),
 		{ name => "Number ones from Wikipedia\x{2019}s lists (CC BY-SA); your own charts from the folder set in Settings", type => 'text' },
 	] });
 }

@@ -7,7 +7,8 @@ package Plugins::AudioTimeMachine::Player;
 # so they never end the mode; anything else that replaces the playlist does. Drift's clock moves every 30 s while the
 # player plays, and when three or fewer tracks are left after the one playing, the next few for the date it has
 # reached are added. With an era sound chosen (experimental), tracks are queued as timemachine://track/ URLs that
-# ProtocolHandler.pm streams through SoX.
+# ProtocolHandler.pm streams through SoX. A chart song the library hasn't is found on a streaming service (Services.pm)
+# and queued in its place, the tracks after it waiting for it so the order is kept.
 #   init($log)
 #   start($client, $mode, \%params, $cb)   [cb]->($manifest) once loaded, [cb]->(undef, $why) when nothing could be
 #                                          (also shown on the player)
@@ -22,6 +23,7 @@ use Plugins::AudioTimeMachine::Nested;
 use Plugins::AudioTimeMachine::PlayerState;
 use Plugins::AudioTimeMachine::Pick;
 use Plugins::AudioTimeMachine::ProtocolHandler;
+use Plugins::AudioTimeMachine::Services;
 
 use constant SOURCE => 'PLUGIN_AUDIOTIMEMACHINE';
 use constant TICK   => 30;
@@ -52,22 +54,36 @@ sub start {
 	}
 	Plugins::AudioTimeMachine::PlayerState::begin($client, $mode, \%p);
 	Plugins::AudioTimeMachine::PlayerState::get($client)->{dsp} = dspFor($mode, \%p);
-	my $job = Plugins::AudioTimeMachine::Jobs::build($client, $mode, \%p);
+	my $job = _job($client, $mode, \%p);
 	Plugins::AudioTimeMachine::PlayerState::resolve($client, $job, sub {
 		my ($m, $why) = @_;
-		my $n = $m ? _load($client, $m->{items}, 0) : 0;
-		unless ($n) {
-			$why ||= $m && $m->{note} ? $m->{note} : 'nothing to play';
+		my $answered;
+		my $fail = sub {
+			my $why = shift;
 			$log->info("audio time-machine: $mode on " . $client->name . ": $why") if $log;
 			Plugins::AudioTimeMachine::PlayerState::stop($client);
 			_show($client, ucfirst $why);
-			return $cb ? $cb->(undef, $why) : undef;
-		}
-		my $s = Plugins::AudioTimeMachine::PlayerState::get($client);
-		$s->{target_date} = $m->{target_date};
-		$s->{found} = $m->{found};
-		$cb->($m) if $cb;
+			$cb->(undef, $why) if $cb && !$answered++;
+		};
+		# answered when the first of it is queued; when all of it was to be found on services and none was, as if
+		# nothing had been chosen
+		my $started = sub {
+			my $s = Plugins::AudioTimeMachine::PlayerState::get($client);
+			$s->{target_date} = $m->{target_date};
+			$s->{found} = $m->{found};
+			$cb->($m) if $cb && !$answered++;
+		};
+		my $n = $m ? _load($client, $m->{items}, 0, sub { $fail->('none of it was found on your streaming services') unless $_[0] }, $started) : 0;
+		return $fail->($why || ($m && $m->{note}) || 'nothing to play') unless $n;
 	});
+}
+
+# The resolver's job: with [services] when a streaming service can be asked for what the library hasn't.
+sub _job {
+	my ($client, $mode, $p) = @_;
+	my $job = Plugins::AudioTimeMachine::Jobs::build($client, $mode, $p);
+	$job->{services} = 1 if Plugins::AudioTimeMachine::Services::available($client);
+	return $job;
 }
 
 # The era sound a start plays in: the one chosen, a station's own when "stations" is, else none.
@@ -93,35 +109,71 @@ sub _exec {
 	$r->execute;
 }
 
-# [items] into the playlist (added after what is there when [add]): the number of tracks and bumpers loaded.
+# [items] into the playlist (added after what is there when [add]), in their order: the library's tracks at once, and
+# a song to be found on a streaming service when its service answers (the tracks after it wait for it, so a chart's
+# order is kept). [done]->(n) once all are in: the number of tracks queued; [started]->() when the first is. Answers
+# how many it will try.
 sub _load {
-	my ($client, $items, $add) = @_;
+	my ($client, $items, $add, $done, $started) = @_;
+	my @todo = grep { my $t = $_->{type} // ''; ($t eq 'track' && ($_->{track_id} // '') =~ /^\d+$/) || $t eq 'interstitial'
+		|| ($t eq 'search' && length($_->{title} // '')) } @{ $items || [] };
+	my $n = grep { $_->{type} ne 'interstitial' } @todo;
+	return 0 unless $n;
 	my $s = Plugins::AudioTimeMachine::PlayerState::get($client);
-	my (@ops, $text, @ids);
-	for my $it (@{ $items || [] }) {
-		if (($it->{type} // '') eq 'track' && ($it->{track_id} // '') =~ /^\d+$/) {
-			if (($s->{dsp} // 'none') ne 'none') { push @ops, ['url', Plugins::AudioTimeMachine::ProtocolHandler::trackUrl($it->{track_id}, $s->{dsp})] }
-			elsif (@ops && $ops[-1][0] eq 'tracks') { push @{ $ops[-1][1] }, $it->{track_id} } else { push @ops, ['tracks', [ $it->{track_id} ]] }
-			push @ids, $it->{track_id};
-			$s->{texts}{ $it->{track_id} } = $text if defined $text;
-			$s->{labels}{ $it->{track_id} } = $it->{label} if $it->{label};
-			undef $text;
+	$s->{feeding} = $s->{epoch_id};
+	_feed($client, $s->{epoch_id}, \@todo, { first => !$add, queued => 0, started => $started }, $done);
+	return $n;
+}
+
+sub _feed {
+	my ($client, $epoch, $todo, $st, $done) = @_;
+	my $s = Plugins::AudioTimeMachine::PlayerState::get($client);
+	return unless $s->{mode} && $s->{epoch_id} == $epoch;   # a new start, or stopped: the rest is dropped
+	my @run;
+	push @run, shift @$todo while @$todo && $todo->[0]{type} ne 'search';
+	_queue($client, $s, \@run, $st) if @run;
+	unless (@$todo) { delete $s->{feeding}; return $done ? $done->($st->{queued}) : undef }
+	my $want = shift @$todo;
+	Plugins::AudioTimeMachine::Services::find($client, $want, sub {
+		my ($found, $why) = @_;
+		if ($found && $s->{mode} && $s->{epoch_id} == $epoch) {
+			_queue($client, $s, [ { type => 'url', url => $found->{url}, label => $want->{label},
+				key => Plugins::AudioTimeMachine::PlayerState::songKey($want->{artist}, $want->{title}) } ], $st);
 		}
-		elsif (($it->{type} // '') eq 'interstitial') {
-			if ($it->{file} && -f $it->{file}) { push @ops, ['file', $it->{file}] } else { $text = $it->{text} }
+		elsif ($log && !$found) { $log->info("audio time-machine: $want->{artist} - $want->{title}: $why") }
+		_feed($client, $epoch, $todo, $st, $done);
+	});
+}
+
+# [run] (tracks, bumpers, found songs) queued as they come; a bumper with no voice waits for the track after it.
+sub _queue {
+	my ($client, $s, $run, $st) = @_;
+	my (@ops, @ids);
+	for my $it (@$run) {
+		my $id = $it->{type} eq 'track' ? $it->{track_id} : $it->{type} eq 'url' ? $it->{url} : undef;
+		if ($it->{type} eq 'track') {
+			if (($s->{dsp} // 'none') ne 'none') { push @ops, ['url', Plugins::AudioTimeMachine::ProtocolHandler::trackUrl($id, $s->{dsp})] }
+			elsif (@ops && $ops[-1][0] eq 'tracks') { push @{ $ops[-1][1] }, $id } else { push @ops, ['tracks', [ $id ]] }
+			push @ids, $id;
 		}
+		elsif ($it->{type} eq 'url') { push @ops, ['url', $id]; push @ids, $it->{key} }
+		elsif ($it->{file} && -f $it->{file}) { push @ops, ['file', $it->{file}] }
+		else { $st->{text} = $it->{text} }
+		next unless defined $id;
+		$s->{texts}{$id} = delete $st->{text} if defined $st->{text};
+		$s->{labels}{$id} = $it->{label} if $it->{label};
 	}
-	return 0 unless @ids;
+	return unless @ops;
 	Plugins::AudioTimeMachine::PlayerState::quiet($client, 5);
-	my $first = !$add;
 	for my $op (@ops) {
-		if ($op->[0] eq 'tracks') { _exec($client, 'playlistcontrol', 'cmd:' . ($first ? 'load' : 'add'), 'track_id:' . join(',', @{ $op->[1] })) }
-		elsif ($op->[0] eq 'url') { _exec($client, 'playlist', $first ? 'play' : 'add', $op->[1]) }
-		else { _exec($client, 'playlist', $first ? 'play' : 'add', Slim::Utils::Misc::fileURLFromPath($op->[1])) }
-		$first = 0;
+		if ($op->[0] eq 'tracks') { _exec($client, 'playlistcontrol', 'cmd:' . ($st->{first} ? 'load' : 'add'), 'track_id:' . join(',', @{ $op->[1] })) }
+		elsif ($op->[0] eq 'url') { _exec($client, 'playlist', $st->{first} ? 'play' : 'add', $op->[1]) }
+		else { _exec($client, 'playlist', $st->{first} ? 'play' : 'add', Slim::Utils::Misc::fileURLFromPath($op->[1])) }
+		$st->{first} = 0;
 	}
+	$st->{queued} += @ids;
 	Plugins::AudioTimeMachine::PlayerState::played($client, @ids);
-	return scalar @ops;
+	(delete $st->{started})->() if $st->{started} && $st->{queued};
 }
 
 sub _event {
@@ -142,11 +194,13 @@ sub _newsong {
 	my $id = $song ? eval { $song->id } : undef;
 	my $url = $song ? eval { $song->url } // '' : '';
 	($id) = Plugins::AudioTimeMachine::ProtocolHandler::trackOf($url) if $url =~ m{^timemachine://track/};
-	if (defined $id && defined(my $text = delete $s->{texts}{$id})) { _show($client, $text) }
+	my ($text) = grep { defined } map { defined $_ ? delete $s->{texts}{$_} : undef } $id, $url;
+	_show($client, $text) if defined $text;
 	return unless $s->{mode} eq 'drift';
+	return if ($s->{feeding} // -1) == $s->{epoch_id};   # still queuing what was chosen last
 	my $left = Slim::Player::Playlist::count($client) - 1 - (Slim::Player::Source::playingSongIndex($client) // 0);
 	return unless Plugins::AudioTimeMachine::PlayerState::needsMore($client, $left);
-	my $job = Plugins::AudioTimeMachine::Jobs::build($client, 'drift', { limit => Plugins::AudioTimeMachine::Jobs::DRIFT_MORE() });
+	my $job = _job($client, 'drift', { limit => Plugins::AudioTimeMachine::Jobs::DRIFT_MORE() });
 	Plugins::AudioTimeMachine::PlayerState::resolve($client, $job, sub {
 		my ($m, $why) = @_;
 		my $n = $m ? _load($client, $m->{items}, 1) : 0;

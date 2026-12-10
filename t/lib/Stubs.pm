@@ -247,8 +247,9 @@ package Slim::Player::Source;
 sub playingSongIndex { $_[0]{index} // 0 }
 sub streamingSongIndex { $_[0]{index} // 0 }
 $INC{'Slim/Player/Source.pm'} = __FILE__;
-package Stubs::Track;
-sub id { $_[0]{id} }
+package Stubs::Track;   # a playlist entry: a library id, or a URL (a remote track, with Lyrion's negative id)
+sub id { $_[0]{id} =~ /^\d+$/ ? $_[0]{id} : -1 }
+sub url { $_[0]{id} =~ /^\d+$/ ? "file:///music/$_[0]{id}.flac" : $_[0]{id} }
 package Slim::Utils::Misc;
 our %BIN;
 sub findbin { $BIN{ $_[0] } }

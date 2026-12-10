@@ -1,5 +1,6 @@
 use strict;
 use warnings;
+use Time::HiRes ();
 use Test::More;
 use FindBin;
 use lib "$FindBin::Bin/lib";
@@ -141,7 +142,7 @@ Plugins::AudioTimeMachine::Indexing::init();
 ok((grep { $_->{code} == \&Plugins::AudioTimeMachine::Indexing::_soon && $_->{at} > time() + 50 } @Stubs::TIMERS), 'no index: built a minute after Lyrion starts');
 Slim::Control::Request::notify(undef, 'rescan', 'done');
 my @soon = grep { $_->{code} == \&Plugins::AudioTimeMachine::Indexing::_soon } @Stubs::TIMERS;
-ok(@soon == 1 && $soon[0]{at} < time() + 11, 'a scan ended: built ten seconds later, once');
+ok(@soon == 1 && $soon[0]{at} <= Time::HiRes::time() + 10, 'a scan ended: built ten seconds later, once');
 Stubs::runTimers();
 is_deeply($indexed[-1], { musicbrainz => 1, ua => Plugins::AudioTimeMachine::Jobs::ua() }, 'with MusicBrainz as set');
 $r = Slim::Control::Request::cli(undef, 'audiotimemachine', 'reindex');

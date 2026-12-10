@@ -59,7 +59,14 @@ For albums that still have no day, MusicBrainz is asked at most once a second. Y
   It has a header line first, one row per song for each week, and dates written as `YYYY-MM-DD`. When a file covers
   a date, that week's whole chart is played as a countdown.
 
-Each chart song is matched to your library by artist and title. A song you don't have is skipped.
+Each chart song is matched to your library by artist and title. A song you don't have is found on a streaming
+service when one is signed in on the server (below); otherwise it is skipped.
+
+## Streaming services
+
+Qobuz, TIDAL, Deezer and Spotify (Spotty) can play what your library hasn't, through their own Lyrion plugins. The
+services are asked in the order set on the settings page (Qobuz, TIDAL, Deezer, Spotify unless you change it) until one
+has the song. Today that is a chart's songs you don't own; *From streaming services: Off* turns it off.
 
 ## Bumpers
 
@@ -78,6 +85,8 @@ yet been heard on a real server. Files SoX can't read, such as AAC, play as they
 - **MusicBrainz** receives artist and album names, or an album's MusicBrainz release id, for albums whose release day
   is missing.
 - **Wikipedia** receives requests for its lists of number ones.
+- **Your streaming services** receive searches (artist and title) for songs your library hasn't, through their own
+  Lyrion plugins.
 
 Nothing touches your music files or Lyrion's database; the plugin only reads them. The library is read, and tracks
 are chosen, by helper programs off Lyrion's own thread, so playback never waits on them.
