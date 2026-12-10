@@ -195,9 +195,12 @@ pref(dsp => 'am_1960s');
 $L->rpc($MAC, 'audiotimemachine', 'otd_play');
 $now = playing('On This Day with the AM sound', 'on_this_day', 1);
 my @era = grep { $_->{kind} eq 'era' } @{ ($now || {})->{entries} || [] };
-ok(@era && !grep({ $_->{kind} eq 'lib' } @{ $now->{entries} }), 'with an era sound, its tracks are queued as era-sound tracks');
+# (Lyrion lists the track playing by the file it is playing: one may show as the library's)
+ok(@era && grep({ $_->{kind} eq 'lib' } @{ $now->{entries} }) <= 1, 'with an era sound, its tracks are queued as era-sound tracks') or diag(explain($now));
 ok(@era && !grep({ my $f = $_->{file}; !grep { $_ eq $f } @OTD } @era), 'and they are the day\'s tracks');
-ok($L->waitFor(30, 'the era sound playing', sub { my $n = now(); $n && $n->{mode} eq 'play' && $n->{time} > 1 }), 'Lyrion plays them through SoX');
+ok($L->waitFor(30, 'the era sound playing', sub { my $n = now(); $n && $n->{mode} eq 'play' && $n->{time} > 1 }), 'Lyrion plays them');
+ok($L->waitFor(30, 'SoX', sub { grep { /Matched: tmam->\w+ via: .*sox/ } $L->log }), 'through SoX, with the AM filters (custom-convert.conf)')
+	or diag(join '', grep { /Matched:|tmam|transcod/i } $L->log);
 pref(dsp => 'none');
 
 # PINNED TO HOME: a favourite, played as Material plays one
