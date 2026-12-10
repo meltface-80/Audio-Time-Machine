@@ -27,6 +27,8 @@ sub _fold {
 	return lc $s;
 }
 
+my %ROMAN = (i => 1, ii => 2, iii => 3, iv => 4, v => 5, vi => 6, vii => 7, viii => 8, ix => 9, x => 10);
+
 sub title {
 	my $s = _fold(shift);
 	$s =~ s/[\x{2018}\x{2019}\x{201B}`]/'/g;
@@ -40,6 +42,7 @@ sub title {
 	$s =~ s/[^\p{L}\p{N}]+/ /g;
 	$s =~ s/^\s+|\s+$//g;
 	$s =~ s/\s+/ /g;
+	$s =~ s/\b(?:part|pt) (viii|vii|vi|iv|ix|iii|ii|i|v|x|\d+)\b/'part ' . ($ROMAN{$1} || $1)/ge;   # "Pt. II" is "part 2"
 	utf8::encode($s);   # bytes, as the index stores them and the charts look them up
 	return $s;
 }
