@@ -161,6 +161,11 @@ $RESULT{qobuz} = { albums => { items => [ { id => 'x1', release_date_original =>
 is_deeply($date->('qobuz', 'x2', 'Pink "Floyd', 'Dark Side'), ['1973-03-01'], 'Qobuz: the album\'s original release, found by its id in an album search');
 is_deeply($SEARCHED{qobuz}[-1], ['Pink Floyd Dark Side', 'albums', { limit => 10, _dontPreCache => 1 }], '...its raw answer');
 is_deeply($date->('qobuz', 'x9', 'A', 'B'), [''], '...none when it isn\'t among them');
+$RESULT{qobuz} = { albums => { items => [ { id => 'y1', title => 'Dark Side (2011 Remaster)', artist => { name => 'Pink Floyd' }, release_date_original => '2011-01-01' },
+	{ id => 'y2', title => 'Dark Side (Deluxe Edition)', artist => { name => 'Pink Floyd' }, release_date_original => '1973-03-01' },
+	{ id => 'y3', title => 'Dark Side', artist => { name => 'Pink Floyd Tribute' }, release_date_original => '1960-01-01' },
+	{ id => 'y4', title => 'Wish You Were Here', artist => { name => 'Pink Floyd' }, release_date_original => '1965-09-12' } ] } };
+is_deeply($date->('qobuz', 'x2', 'Pink Floyd', 'Dark Side'), ['1973-03-01'], '...else the earliest of its other editions: the same artist and title');
 is_deeply($date->('tidal', '7', 'A', 'B'), ['1973-03-01'], 'TIDAL: the album\'s');
 is_deeply($date->('tidal', '8', 'A', 'B'), [undef, 'TIDAL has no such album'], '...and one it hasn\'t');
 is_deeply($date->('deezer', '5', 'A', 'B'), ['1977-01-23'], 'Deezer');

@@ -12,10 +12,13 @@ package Plugins::AudioTimeMachine::ServiceApi;
 #   albumDate($service, $client, $id, $artist, $title, $cb)
 #                                       to [cb]: album [id]'s release date as the service has it ('' when none), or
 #                                       (undef, why). Qobuz's is its original release date, read from an album search
-#                                       (its album lookup drops it); the others' from the album itself
+#                                       (its album lookup drops it): the album with that id, else the earliest of
+#                                       the same artist (exactly) and title (another edition); the others' from the album itself
 
 use strict;
 use warnings;
+use Plugins::AudioTimeMachine::Match;
+use Plugins::AudioTimeMachine::Normalizer;
 use Slim::Utils::PluginManager;
 use Slim::Utils::Timers;
 
@@ -135,13 +138,21 @@ sub searchTracks {
 }
 
 sub _albumQobuz {
-	my ($api, $id, $q, $done) = @_;
+	my ($api, $id, $artist, $title, $done) = @_;
 	return $done->(undef, 'Qobuz has no search') unless $api->can('search');
+	my $q = "$artist $title";
 	$api->search(sub {
 		my $r = shift;
 		return $done->(undef, 'Qobuz did not answer') unless ref $r eq 'HASH' && ref $r->{albums} eq 'HASH';
-		my ($al) = grep { ref $_ eq 'HASH' && ($_->{id} // '') eq $id } @{ $r->{albums}{items} || [] };
-		$done->($al ? _date($al->{release_date_original} || $al->{release_date_stream}) : '');
+		my @items = grep { ref $_ eq 'HASH' } @{ $r->{albums}{items} || [] };
+		my ($al) = grep { ($_->{id} // '') eq $id } @items;
+		return $done->(_date($al->{release_date_original} || $al->{release_date_stream})) if $al;
+		# not among them: another edition of it (a remaster, a deluxe), whose original release is the same
+		my $na = Plugins::AudioTimeMachine::Normalizer::artist($artist);
+		my ($first) = sort grep { length } map { _date($_->{release_date_original}) }
+			grep { Plugins::AudioTimeMachine::Normalizer::artist(_name($_->{artist})) eq $na
+				&& Plugins::AudioTimeMachine::Match::same($artist, $title, $artist, $_->{title} // '') } @items;
+		$done->($first // '');
 	}, $q, 'albums', { limit => LIMIT, _dontPreCache => 1 });
 }
 
@@ -152,7 +163,7 @@ sub albumDate {
 	return $done->(undef, $why) unless $api;
 	s/"//g for $artist, $title;
 	my $ok = eval {
-		if ($service eq 'qobuz') { _albumQobuz($api, "$id", "$artist $title", $done) }
+		if ($service eq 'qobuz') { _albumQobuz($api, "$id", $artist, $title, $done) }
 		elsif ($service eq 'spotify') {
 			return $done->(undef, 'Spotify cannot read albums') unless $api->can('album');
 			$api->album(sub { my $al = shift; $done->(ref $al eq 'HASH' && $al->{uri} ? _date($al->{release_date}) : (undef, 'Spotify has no such album')) },

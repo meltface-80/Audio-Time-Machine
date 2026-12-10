@@ -48,11 +48,21 @@ is_deeply(got($ask), [ { key => "delta\tmbid album", artist => 'Delta', title =>
 is_deeply([ @$r{qw(days_applied days_to_ask)} ], [2, 1], '...and counted');
 put($found, { 'qobuz:album:onl1' => { date => '2014-06-15', source => 'qobuz', at => $now } });
 build();
-is(ymd('q'), '2010-x-x-library', 'a service\'s day in another year (a reissue\'s): not taken');
+is(ymd('q'), '2010-x-x-library', 'Qobuz\'s original release in a later year than the album has: not taken');
 is_deeply([ map { $_->{key} } @{ got($ask) } ], ["fleetwood mac\trumours", "delta\tmbid album"], '...nor asked about again; the others are');
+put($found, { 'qobuz:album:onl1' => { date => '1965-03-22', source => 'qobuz', at => $now } });
+build();
+is(ymd('q'), '1965-3-22-qobuz', 'Qobuz\'s original release, where Lyrion has the year the album came to Qobuz: taken, year and all');
+my $l = DBI->connect("dbi:SQLite:dbname=$lms", '', '', { RaiseError => 1 });
+$l->do(q{UPDATE albums SET extid = 'tidal:album:onl1' WHERE id = 7});
+put($found, { 'tidal:album:onl1' => { date => '1965-03-22', source => 'tidal', at => $now } });
+build();
+is(ymd('q'), '2010-x-x-library', 'TIDAL\'s day in another year (a reissue\'s): not taken');
+put($found, { 'tidal:album:onl1' => { date => '2010-06-15', source => 'tidal', at => $now } });
+build();
+is(ymd('q'), '2010-6-15-tidal', '...in the year the album has: taken');
 
 # A Lyrion whose albums have no extid: read all the same.
-my $l = DBI->connect("dbi:SQLite:dbname=$lms", '', '', { RaiseError => 1 });
 $l->do('ALTER TABLE albums DROP COLUMN extid');
 $l->disconnect;
 put($found, {});

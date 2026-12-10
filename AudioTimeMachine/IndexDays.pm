@@ -6,9 +6,11 @@ package Plugins::AudioTimeMachine::IndexDays;
 # file; the indexer applies them to the index and lists, for the plugin, the albums still to ask about.
 #   key($album)                  what an album is known by in that file: its service id (qobuz:album:123), else
 #                                "<norm_artist>\t<norm_album>"
-#   apply($dbh, \%found)         each album without a day takes the day found for it; how many did. A day from Music &
-#                                Artist Information (MusicBrainz's first release) is taken as MusicBrainz's is; a
-#                                service's only in the year the album already has (a service often dates a reissue)
+#   apply($dbh, \%found)         each album without a day takes the day found for it; how many did. A first release's
+#                                day, from Music & Artist Information (MusicBrainz's) or Qobuz (its original release
+#                                date), is taken in the year the album has or an earlier one: Lyrion keeps, for an
+#                                album added from Qobuz, the year it came to Qobuz. TIDAL's, Deezer's and Spotify's
+#                                only in the year the album already has (theirs is often a reissue's)
 #   toAsk($dbh, \%found, $now)   the albums still without a day not asked about, or asked over ASK_AGAIN ago with no
 #                                answer: [{ key, artist, title, year, extid }], at most MAX
 # %found: { key => { date => 'YYYY-MM-DD' or '', source => 'mai' | 'qobuz' | 'tidal' | 'deezer' | 'spotify', at } }
@@ -50,10 +52,10 @@ sub apply {
 		next unless ref $f eq 'HASH' && $SOURCES{ $f->{source} // '' };
 		my ($y, $m, $d) = Plugins::AudioTimeMachine::Dates::parse($f->{date} // '');
 		next unless $y && $m && $d;
-		if ($f->{source} eq 'mai') {
-			# MusicBrainz's first release: the year may become it, where the library has a reissue's
-			$n += $dbh->do(q{UPDATE indexed_tracks SET release_year = ?, release_month = ?, release_day = ?, date_source = 'mai'
-				WHERE album_id = ? AND release_day IS NULL AND (release_year IS NULL OR release_year >= ?)}, undef, $y, $m, $d, $a->{album_id}, $y) > 0 ? 1 : 0;
+		if ($f->{source} eq 'mai' || $f->{source} eq 'qobuz') {
+			# a first release: the year may become it, where the library has a reissue's (or Qobuz's streaming one)
+			$n += $dbh->do(q{UPDATE indexed_tracks SET release_year = ?, release_month = ?, release_day = ?, date_source = ?
+				WHERE album_id = ? AND release_day IS NULL AND (release_year IS NULL OR release_year >= ?)}, undef, $y, $m, $d, $f->{source}, $a->{album_id}, $y) > 0 ? 1 : 0;
 		}
 		else { $n += $up->execute($y, $m, $d, $f->{source}, $a->{album_id}, $y) > 0 ? 1 : 0 }   # in its own year only
 	}
