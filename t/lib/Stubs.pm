@@ -210,12 +210,14 @@ sub addDispatch { my ($words, $spec) = @_; $DISPATCH{ join ' ', @$words } = $spe
 our @SUBS;
 sub subscribe { my ($cb, $filter) = @_; push @SUBS, [ $cb, $filter ] }
 # A notification [words] delivered to each subscriber whose filter it matches (as Lyrion matches [[first], [second]]).
+# A playlist command's third word is its _item, as Lyrion's playlist play <url> has it.
 sub notify {
 	my ($client, @words) = @_;
+	my %p = ($words[0] // '') eq 'playlist' && @words > 2 ? (_item => $words[2]) : ();
 	for my $s (@SUBS) {
 		my ($cb, $f) = @$s;
 		next if $f && grep { my $i = $_; ref $f->[$i] eq 'ARRAY' && !grep { $_ eq ($words[$i] // '') } @{ $f->[$i] } } 0 .. $#$f;
-		$cb->(bless { results => {}, words => [@words], client => $client }, 'Slim::Control::Request');
+		$cb->(bless { results => {}, words => [@words], client => $client, params => {%p} }, 'Slim::Control::Request');
 	}
 }
 sub client { $_[0]{client} }

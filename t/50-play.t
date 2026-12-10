@@ -88,6 +88,21 @@ $S->()->{ignore_until} = 0;
 Slim::Control::Request::notify($c, 'playlist', 'loadtracks');
 is($S->()->{mode}, '', 'the playlist replaced by someone else: the mode ends');
 
+# Started by a shortcut: Lyrion's notices of the playlist play that led to it come after the mode began.
+Plugins::AudioTimeMachine::Player::start($c, 'drift', {});
+Slim::Control::Request::notify($c, 'playlist', 'clear');
+is($S->()->{mode}, 'drift', 'started: the notices of what led to it, just after, are not a replacement');
+$S->()->{ignore_until} = 0;
+Slim::Control::Request::notify($c, 'playlist', 'play', 'timemachine://drift');
+is($S->()->{mode}, 'drift', '...nor, later, Lyrion\'s notice of the shortcut itself played');
+Slim::Control::Request::notify($c, 'playlist', 'play', ['timemachine://otd', 'qobuz://1.flac']);
+is($S->()->{mode}, 'drift', '...the first of a list (Lyrion\'s menus)');
+$answer->($#asked, { type => 'track', track_id => 5 });
+is_deeply($requests->(), ['playlistcontrol cmd:load track_id:5 <PLUGIN_AUDIOTIMEMACHINE>'], '...and what was chosen plays');
+$S->()->{ignore_until} = 0;
+Slim::Control::Request::notify($c, 'playlist', 'play', 'qobuz://7.flac');
+is($S->()->{mode}, '', 'another URL played: the mode ends');
+
 # Nothing to play.
 Plugins::AudioTimeMachine::Player::start($c, 'on_this_day', { date => '2026-06-30' });
 $asked[-1]{cb}->({ status => 'ok', client_id => 'aa:aa', epoch_id => $asked[-1]{job}{epoch_id}, items => [], note => 'nothing in the library was released on June 30' });
