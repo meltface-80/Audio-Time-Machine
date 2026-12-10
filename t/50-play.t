@@ -73,33 +73,41 @@ $answer->(0, { type => 'interstitial', text => 'December 10, 1973' }, { type => 
 is_deeply($requests->(), ['playlistcontrol cmd:load track_id:1 <PLUGIN_AUDIOTIMEMACHINE>', "playlist add file://$dir/voice.onnx <PLUGIN_AUDIOTIMEMACHINE>",
 	'playlistcontrol cmd:add track_id:2,3 <PLUGIN_AUDIOTIMEMACHINE>'], 'tracks by id in order, a spoken bumper by its file');
 is_deeply($S->()->{played}, [1, 2, 3], 'the tracks kept as played');
-ok(Plugins::AudioTimeMachine::PlayerState::ignoring($c), 'its own changes made quietly');
 
 # Playlist events.
-@{$c}{qw(playlist index)} = ([1, 0, 2, 3], 0);
+@{$c}{qw(playlist index)} = ([1, "file://$dir/voice.onnx", 2, 3], 0);
 Slim::Control::Request::notify($c, 'playlist', 'newsong');
 is_deeply($c->{shown}[-1]{line}, ['PLUGIN_AUDIOTIMEMACHINE', 'December 10, 1973'], 'a bumper with no voice shown as its track starts');
 $c->{shown} = [];
 Slim::Control::Request::notify($c, 'playlist', 'newsong');
 is_deeply($c->{shown}, [], '...once');
-Slim::Control::Request::notify($c, 'playlist', 'clear');
-is($S->()->{mode}, 'on_this_day', 'while quiet, playlist changes are the plugin\'s own');
-$S->()->{ignore_until} = 0;
 Slim::Control::Request::notify($c, 'playlist', 'loadtracks');
-is($S->()->{mode}, '', 'the playlist replaced by someone else: the mode ends');
+is($S->()->{mode}, 'on_this_day', 'Lyrion\'s own step of the plugin\'s load (its loadtracks), the playlist holding only what was queued: not a replacement');
+$c->{playlist} = [1, 2, 7];
+Slim::Control::Request::notify($c, 'playlist', 'loadtracks');
+is($S->()->{mode}, '', 'the playlist replaced by someone else, however soon after the plugin\'s own changes: the mode ends');
+Plugins::AudioTimeMachine::Player::start($c, 'on_this_day', {});
+$answer->($#asked, { type => 'track', track_id => 1 });
+$requests->();
+$c->{playlist} = [];
+Slim::Control::Request::notify($c, 'playlist', 'clear');
+is($S->()->{mode}, '', 'the playlist cleared: the mode ends');
 
 # Started by a shortcut: Lyrion's notices of the playlist play that led to it come after the mode began.
 Plugins::AudioTimeMachine::Player::start($c, 'drift', {});
+$c->{playlist} = ['timemachine://drift'];
 Slim::Control::Request::notify($c, 'playlist', 'clear');
-is($S->()->{mode}, 'drift', 'started: the notices of what led to it, just after, are not a replacement');
-$S->()->{ignore_until} = 0;
+is($S->()->{mode}, 'drift', 'started: the notices of what led to it (the shortcut still the playlist) are not a replacement');
 Slim::Control::Request::notify($c, 'playlist', 'play', 'timemachine://drift');
 is($S->()->{mode}, 'drift', '...nor, later, Lyrion\'s notice of the shortcut itself played');
 Slim::Control::Request::notify($c, 'playlist', 'play', ['timemachine://otd', 'qobuz://1.flac']);
 is($S->()->{mode}, 'drift', '...the first of a list (Lyrion\'s menus)');
 $answer->($#asked, { type => 'track', track_id => 5 });
 is_deeply($requests->(), ['playlistcontrol cmd:load track_id:5 <PLUGIN_AUDIOTIMEMACHINE>'], '...and what was chosen plays');
-$S->()->{ignore_until} = 0;
+$c->{playlist} = [5];
+Slim::Control::Request::notify($c, 'playlist', 'loadtracks');
+is($S->()->{mode}, 'drift', '...nor Lyrion\'s own step of its load');
+$c->{playlist} = ['qobuz://7.flac'];
 Slim::Control::Request::notify($c, 'playlist', 'play', 'qobuz://7.flac');
 is($S->()->{mode}, '', 'another URL played: the mode ends');
 

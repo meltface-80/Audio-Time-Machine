@@ -3,8 +3,8 @@ package Plugins::AudioTimeMachine::Player;
 # PLAYING WHAT A HELPER CHOSE, on Lyrion's thread (spec v2 §1, §3.1). A start asks the resolver (PlayerState.pm keeps
 # it to one helper a player and drops an answer from an older start), then loads its answer: the library's tracks by
 # id in the order given, a spoken bumper as its file, and a bumper with no voice shown on the player's screen when the
-# track after it starts. The plugin's own playlist changes carry its source and are made while the player is quiet,
-# so they never end the mode; anything else that replaces the playlist does. Drift's clock moves every 30 s while the
+# track after it starts. Anything that replaces the playlist with what the plugin didn't put there ends the mode; the
+# plugin's own changes (they carry its source, and Lyrion's own steps of them leave only what it queued) never do. Drift's clock moves every 30 s while the
 # player plays, and when three or fewer tracks are left after the one playing, the next few for the date it has
 # reached are added. With an era sound chosen (experimental), tracks are queued as timemachine://track/ URLs that
 # ProtocolHandler.pm streams through SoX. A chart song the library hasn't is found on a streaming service (Services.pm)
@@ -56,8 +56,6 @@ sub start {
 		$p{rate} ||= $prefs->get('drift_rate');
 	}
 	Plugins::AudioTimeMachine::PlayerState::begin($client, $mode, \%p);
-	# Lyrion's notices of what led here (its playlist cleared for the shortcut) come after: not a replacement
-	Plugins::AudioTimeMachine::PlayerState::quiet($client, 2);
 	Plugins::AudioTimeMachine::PlayerState::get($client)->{dsp} = dspFor($mode, \%p);
 	my $job = _job($client, $mode, \%p);
 	Plugins::AudioTimeMachine::PlayerState::resolve($client, $job, sub {
@@ -170,18 +168,17 @@ sub _queue {
 			push @ids, $id;
 		}
 		elsif ($it->{type} eq 'url') { push @ops, ['url', $id]; push @ids, $it->{key} }
-		elsif ($it->{file} && -f $it->{file}) { push @ops, ['file', $it->{file}] }
+		elsif ($it->{file} && -f $it->{file}) { push @ops, ['file', Slim::Utils::Misc::fileURLFromPath($it->{file})] }
 		else { $st->{text} = $it->{text} }
 		next unless defined $id;
 		$s->{texts}{$id} = delete $st->{text} if defined $st->{text};
 		$s->{labels}{$id} = $it->{label} if $it->{label};
 	}
 	return unless @ops;
-	Plugins::AudioTimeMachine::PlayerState::quiet($client, 5);
 	for my $op (@ops) {
+		$s->{mine}{ $op->[0] eq 'tracks' ? "id:$_" : "url:$_" } = 1 for $op->[0] eq 'tracks' ? @{ $op->[1] } : $op->[1];
 		if ($op->[0] eq 'tracks') { _exec($client, 'playlistcontrol', 'cmd:' . ($st->{first} ? 'load' : 'add'), 'track_id:' . join(',', @{ $op->[1] })) }
-		elsif ($op->[0] eq 'url') { _exec($client, 'playlist', $st->{first} ? 'play' : 'add', $op->[1]) }
-		else { _exec($client, 'playlist', $st->{first} ? 'play' : 'add', Slim::Utils::Misc::fileURLFromPath($op->[1])) }
+		else { _exec($client, 'playlist', $st->{first} ? 'play' : 'add', $op->[1]) }
 		$st->{first} = 0;
 	}
 	$st->{queued} += @ids;
@@ -195,12 +192,29 @@ sub _event {
 	my $s = Plugins::AudioTimeMachine::PlayerState::get($client);
 	return unless $s->{mode};
 	if ($req->isCommand([['playlist'], ['newsong']])) { return _newsong($client, $s) }
-	return if ($req->source // '') eq SOURCE || Plugins::AudioTimeMachine::PlayerState::ignoring($client);
+	return if ($req->source // '') eq SOURCE;
 	# Lyrion's notice of a shortcut played (playlist play timemachine://drift) comes after the mode it started
 	# (overridePlayback): not a replacement (as Random Mix, Lyrion's bug 8652)
 	return if Plugins::AudioTimeMachine::ProtocolHandler::parse(_itemUrl($req));
+	# Lyrion's own steps of the plugin's changes (playlistcontrol's loadtracks), and its notices of them that come late
+	return if _onlyOurs($client, $s);
 	$log->info('audio time-machine: ' . $client->name . "'s playlist replaced: $s->{mode} ends") if $log;
 	Plugins::AudioTimeMachine::PlayerState::stop($client);
+}
+
+# 1 when the playlist holds only what the plugin queued in this start (and shortcuts), and something
+sub _onlyOurs {
+	my ($client, $s) = @_;
+	my $n = eval { Slim::Player::Playlist::count($client) } || 0;
+	return 0 unless $n;
+	for my $i (0 .. $n - 1) {
+		my $t = eval { Slim::Player::Playlist::song($client, $i) } or return 0;
+		my $url = eval { $t->url } // '';
+		my $id = eval { $t->id };
+		next if $s->{mine}{"url:$url"} || (defined $id && $id =~ /^\d+$/ && $s->{mine}{"id:$id"}) || Plugins::AudioTimeMachine::ProtocolHandler::parse($url);
+		return 0;
+	}
+	return 1;
 }
 
 # the URL a playlist command was given: a URL, the first of a list (XMLBrowser), or an item or track's

@@ -70,9 +70,15 @@ my $l = DBI->connect("dbi:SQLite:dbname=$lms", '', '', { RaiseError => 1 });
 $l->do(q{INSERT INTO contributors (id, name) VALUES (8, 'Various Artists')});
 $l->do(q{INSERT INTO contributor_track (role, contributor, track) VALUES (5, 8, 1)});
 $l->do(q{UPDATE contributors SET musicbrainz_id = ? WHERE id = 4}, undef, $A);
+# a spoken bumper Lyrion kept as a track once it was played: its artist is the plugin, not the library's
+$l->do(q{INSERT INTO contributors (id, name) VALUES (9, 'Audio Time-Machine')});
+$l->do(q{INSERT INTO tracks (id, url, urlmd5, title, audio, remote, timestamp) VALUES (90, ?, 'md5-90', 'A bumper', 1, 0, 1000)}, undef,
+	"file:///cache/AudioTimeMachine/bumpers/$_.flac") for '0a1b';
+$l->do(q{INSERT INTO contributor_track (role, contributor, track) VALUES (1, 9, 90)});
 my $artists = Plugins::AudioTimeMachine::Catalog::libraryArtists($l);
 is_deeply([ map { $_->{norm} } @$artists[0, 1] ], ['alpha', 'fleetwood mac'], 'the library\'s artists, most held first');
 ok(!(grep { $_->{norm} eq 'various artists' } @$artists), '...never Various Artists');
+ok(!(grep { $_->{norm} eq 'audio time machine' } @$artists), '...nor the plugin, the artist of its spoken bumpers Lyrion kept as tracks');
 is((grep { $_->{norm} eq 'fleetwood mac' } @$artists)[0]{mbid}, $A, '...with the MusicBrainz id its files give');
 my $cat = Plugins::AudioTimeMachine::Catalog::connect("$dir/catalog.db");
 Plugins::AudioTimeMachine::Catalog::sync($cat, $artists);
