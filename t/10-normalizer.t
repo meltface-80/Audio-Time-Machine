@@ -1,0 +1,35 @@
+use strict;
+use warnings;
+use utf8;
+use Test::More;
+use FindBin;
+use lib "$FindBin::Bin/lib";
+use Stubs;
+use Plugins::AudioTimeMachine::Normalizer;
+
+# Library keys and chart keys are made the same way (spec §4.2), so these meet.
+my $T = \&Plugins::AudioTimeMachine::Normalizer::title;
+my $A = \&Plugins::AudioTimeMachine::Normalizer::artist;
+is($T->('Hey Jude (Remastered 2015)'), 'hey jude', 'edition tag in brackets');
+is($T->('Heroes - 2017 Remaster'), 'heroes', 'edition after a dash');
+is($T->('Shout [Live]'), 'shout', 'live in square brackets');
+is($T->('Song (feat. Somebody)'), 'song', 'feat. in brackets');
+is($T->('Song ft. Somebody'), 'song', 'ft.');
+is($T->('Dancing with Myself'), 'dancing with myself', '"with" in a title stays');
+is($T->('Old Town Road (with Billy Ray Cyrus)'), 'old town road', '"(with X)" goes');
+is($T->('Simon & Garfunkel'), 'simon and garfunkel', '& as and');
+is($T->("Don’t Stop"), 'dont stop', 'curly apostrophe');
+is($T->('Café del Mar'), 'cafe del mar', 'accents folded');
+is($T->('Sigur Rós – Ágætis byrjun'), 'sigur ros agaetis byrjun', 'æ folded to ae, dash dropped');
+is($T->('  Many   spaces!!  '), 'many spaces', 'punctuation and spaces');
+is($A->('The Beatles'), 'beatles', 'leading article');
+is($A->('A Flock of Seagulls'), 'flock of seagulls', 'leading a');
+is($A->('Theatre of Hate'), 'theatre of hate', '"the" only as a word');
+is($T->($T->('Rumours (Deluxe Edition)')), $T->('Rumours (Deluxe Edition)'), 'twice is once');
+is($T->("Пётр"), Encode::encode('UTF-8', 'петр'), 'other scripts kept, as UTF-8 bytes') if eval { require Encode };
+is(Plugins::AudioTimeMachine::Normalizer::levenshtein('kitten', 'sitting'), 3, 'levenshtein');
+is(Plugins::AudioTimeMachine::Normalizer::levenshtein('', 'abc'), 3, 'levenshtein from nothing');
+ok(Plugins::AudioTimeMachine::Normalizer::similarity('dont stop me now', 'don t stop me now') >= 0.86, 'near titles score 0.86 or more');
+ok(Plugins::AudioTimeMachine::Normalizer::similarity('hey jude', 'yellow submarine') < 0.5, 'different titles do not');
+is(Plugins::AudioTimeMachine::Normalizer::similarity('', ''), 1, 'two empties are the same');
+done_testing;
