@@ -180,6 +180,30 @@ is($soon->(), 1, '...so built again');
 $ip->set('index_format', Plugins::AudioTimeMachine::Indexing::FORMAT());
 $r = Slim::Control::Request::cli(undef, 'audiotimemachine', 'reindex');
 is_deeply([ $r->{results}{started}, scalar @indexed ], [1, 2], 'reindex');
+# a scan that ends while the index is being built: built again once that build ends (what it read may be older)
+{
+	no warnings 'redefine';
+	my $busy = 1;
+	local *Plugins::AudioTimeMachine::HelperManager::running = sub { $_[0] eq 'index' ? $busy : 0 };
+	@Stubs::TIMERS = ();
+	Slim::Control::Request::notify(undef, 'rescan', 'done');
+	Stubs::runTimers();
+	is(scalar @indexed, 2, 'a scan ended while the index is built: not two builds at once');
+	$busy = 0;
+	$indexedCb[-1]->({ status => 'ok', indexed_tracks => 1, exact_dates => 0 });
+	Stubs::runTimers();
+	is(scalar @indexed, 3, '...built again once that build ends');
+	$indexedCb[-1]->(undef, 'it failed');
+	Stubs::runTimers();
+	is(scalar @indexed, 3, '...once');
+	$busy = 1;
+	Slim::Control::Request::notify(undef, 'rescan', 'done');
+	Stubs::runTimers();
+	$busy = 0;
+	$indexedCb[-1]->(undef, 'it failed');
+	Stubs::runTimers();
+	is(scalar @indexed, 4, '...also when that build failed');
+}
 open(my $fh, '>', Plugins::AudioTimeMachine::HelperManager::statusFile()) or die;
 print $fh '{"status":"ok","indexed_tracks":9,"exact_dates":6,"exact_pct":66.6}'; close $fh;
 $r = Slim::Control::Request::cli(undef, 'audiotimemachine', 'status');

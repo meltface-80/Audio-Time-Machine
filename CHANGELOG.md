@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fixed: a Lyrion scan that ended while the date index was being built (as when the plugin is new, or the library is first imported, and the index starts a minute after Lyrion does) was left out of the index until the next scan or restart. The index is now built again once the build under way ends.
 - Fixed: nothing played from the app's play items, a favourite or a Home item (every one is a `timemachine://` shortcut). Before Lyrion plays a URL it asks the plugin for its track, a step added with the era sound, and the plugin answered that a shortcut couldn't be opened, so Lyrion never reached the point where the plugin starts the mode. A shortcut is now let through. The tests play each shortcut in the order Lyrion does.
 - An update keeps the date index as it is, unless the new version changes how the index is built: v0.0.2 and v0.0.3 rebuilt it after every update, re-reading the whole library, so its screen counted up from nothing again (the release days found were kept, and no album was asked about twice). A Lyrion scan still updates it, and it can be built again from its menu.
 - repo.xml points at v0.0.3's AudioTimeMachine.zip and its sha1, so Lyrion's Manage Plugins offers the update.
