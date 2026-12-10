@@ -17,7 +17,7 @@ use Plugins::AudioTimeMachine::Pins;
 use Plugins::AudioTimeMachine::ProtocolHandler;
 use Plugins::AudioTimeMachine::Player;
 
-use constant VERSION => '0.0.2';
+use constant VERSION => '0.0.3';
 
 my $log = Slim::Utils::Log->addLogCategory({
 	category     => 'plugin.audiotimemachine',
