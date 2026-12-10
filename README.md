@@ -6,11 +6,84 @@
 
 </div>
 
-A Lyrion Music Server plugin that plays your library by date: music released on today's date in past years, a date
-that moves forward as you listen, and era stations and number-one charts for any day.
+A Lyrion Music Server plugin that plays your library by date. It has three ways to play:
 
-It is being built; the first release will be v0.0.1. [What changed](CHANGELOG.md).
+- **On This Day:** music released on today's month and day in past years.
+- **Time-Travel Drift:** a date that moves forward as you listen.
+- **Historical Radio & Charts:** era stations, and the UK or US number ones for a day.
+
+Everything it plays comes from your own library.
+
+## Install
+
+1. In Lyrion, open **Settings > Manage Plugins**. Under *Additional Repositories*, add:
+
+   ```
+   https://raw.githubusercontent.com/meltface-80/Audio-Time-Machine/main/repo.xml
+   ```
+
+2. Apply, find **Audio Time-Machine** in the list, tick it, apply again, and restart Lyrion when it asks.
+
+You need Lyrion 9 or later, and a library whose files carry release dates. A minute after Lyrion starts, the plugin
+builds its date index. It builds it again after each library scan.
+
+## Where it is
+
+- **My Apps > Audio Time-Machine** has these items:
+  - **On This Day** and **Time-Travel Drift**. Each has a play item, *Pin to Home*, and its quick settings.
+  - **Historical Radio & Charts**. It holds:
+    - the five era stations (60s pirate radio, 70s radio, 80s FM, 90s and 2000s radio);
+    - UK and US number ones on this day;
+    - a random day of a decade;
+    - the chart for a date you type.
+  - **Library Date Index**. It shows how many tracks have a release day and can build the index again.
+- **Pin to Home** adds the mode to your Favourites, so you can put it on Material's Home. It also adds the mode to the
+  Home menu of SqueezePlay controllers.
+- **Settings > Plugins > Audio Time-Machine** holds every setting.
+
+On This Day plays tracks or whole albums, shuffled or oldest first. You can leave genres out. Drift starts from a date
+you choose and moves a week, a month or a year of dates for each hour played. The clock only runs while the player is
+playing. When three or fewer tracks are left, Drift adds more. Replacing the playlist yourself ends the mode.
+
+## How dates are found
+
+The plugin reads each track's release date from its file's tags. When a tag gives an original release date, that date
+is used, so a reissue counts by when the music first came out. Tracks without a day keep the year Lyrion already has.
+For albums that still have no day, MusicBrainz is asked at most once a second. You can turn this off.
+
+## Charts
+
+- **Wikipedia's lists of UK and US number-one singles** are read when first needed and kept in Lyrion's cache folder.
+  They are used under [CC BY-SA](https://creativecommons.org/licenses/by-sa/4.0/) and credited on the settings page.
+- **Your own chart files** can be put in a folder you set. Each file is a CSV with the columns `date,region,position,artist,title`.
+  It has a header line first, one row per song for each week, and dates written as `YYYY-MM-DD`. When a file covers
+  a date, that week's whole chart is played as a countdown.
+
+Each chart song is matched to your library by artist and title. A song you don't have is skipped.
+
+## Bumpers
+
+Between years, a short bumper such as "December 10, 1973" is played. To speak it, the server needs espeak-ng, espeak, or
+piper with a voice model. SoX is used to even out the voice when it is installed. Without a speech program, the words
+are shown on the player's screen instead.
+
+## Era sound (experimental)
+
+Tracks can be played through Lyrion's own SoX as 1960s AM radio, 1980s FM radio or worn vinyl. You can apply this to
+everything, or only to the era stations, each in its own era's sound. It is **off** unless you choose it. It has not
+yet been heard on a real server. Files SoX can't read, such as AAC, play as they are.
+
+## What it sends where
+
+- **MusicBrainz** receives artist and album names, or an album's MusicBrainz release id, for albums whose release day
+  is missing.
+- **Wikipedia** receives requests for its lists of number ones.
+
+Nothing touches your music files or Lyrion's database; the plugin only reads them. The library is read, and tracks
+are chosen, by helper programs off Lyrion's own thread, so playback never waits on them.
+
+[What changed](CHANGELOG.md).
 
 ## Licence
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).
