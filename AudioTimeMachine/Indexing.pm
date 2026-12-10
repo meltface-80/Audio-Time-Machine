@@ -1,11 +1,12 @@
 package Plugins::AudioTimeMachine::Indexing;
 
 # THE DATE INDEX KEPT UP TO DATE, on Lyrion's thread: the indexer (tm_db_indexer.pl, by HelperManager.pm) is started a
-# minute after Lyrion starts when there is no index or Lyrion has scanned since it was built, ten seconds after each
-# scan ends, and when asked (audiotimemachine reindex, the index's menu or its settings). Once built, the albums it left
+# minute after Lyrion starts when there is no index, Lyrion has scanned since it was built, or it was built by another
+# version of the plugin (an update: what is new in it is done for the library), ten seconds after each scan ends, and when asked (audiotimemachine reindex, the index's menu or its settings). Once built, the albums it left
 # without a release day are asked about (DayFinder.pm), and then the catalog of music it hasn't is updated
 # (CatalogFinder.pm).
 #   init($log)
+#   version()  this plugin's version, which the last index built is kept with (pref index_version)
 #   start()    the indexer started: 1, or 0 when it is already running (or can't run: the status says why)
 #   status()   the last status the indexer wrote: { status => none|running|ok|error, phase, done, total, indexed_tracks,
 #              exact_dates, month_dates, exact_pct, error, built_at }
@@ -28,8 +29,11 @@ sub init {
 	Slim::Control::Request::subscribe(\&_scanned, [['rescan'], ['done']]);
 	my $index = Plugins::AudioTimeMachine::HelperManager::indexFile();
 	my $scan = eval { Slim::Music::Import->lastScanTime } || 0;
-	Slim::Utils::Timers::setTimer(undef, Time::HiRes::time() + 60, \&_soon) if !-s $index || (stat $index)[9] < $scan;
+	my $updated = (Plugins::AudioTimeMachine::Jobs::prefs()->get('index_version') // '') ne version();
+	Slim::Utils::Timers::setTimer(undef, Time::HiRes::time() + 60, \&_soon) if !-s $index || (stat $index)[9] < $scan || $updated;
 }
+
+sub version { eval { require Plugins::AudioTimeMachine::Plugin; Plugins::AudioTimeMachine::Plugin::VERSION() } || '' }
 
 sub _scanned {
 	Slim::Utils::Timers::killTimers(undef, \&_soon);
@@ -46,6 +50,7 @@ sub start {
 		my ($s, $why) = @_;
 		if ($why) { $log->warn("audio time-machine: the date index wasn't built: $why") if $log; return }
 		$log->info("audio time-machine: date index built: $s->{indexed_tracks} tracks, $s->{exact_dates} with a day") if $log;
+		$prefs->set('index_version', version());
 		# the albums it left without a day asked about, then the catalog of what the library hasn't kept up to date
 		Plugins::AudioTimeMachine::DayFinder::run(\&Plugins::AudioTimeMachine::CatalogFinder::run);
 	}, musicbrainz => $prefs->get('musicbrainz') ? 1 : 0, ua => Plugins::AudioTimeMachine::Jobs::ua());

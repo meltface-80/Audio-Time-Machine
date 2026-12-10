@@ -5,6 +5,7 @@ use Test::More;
 use FindBin;
 use lib "$FindBin::Bin/lib";
 use Stubs;
+use Index;
 use File::Temp qw(tempdir);
 use Plugins::AudioTimeMachine::Jobs;
 use Plugins::AudioTimeMachine::Player;
@@ -23,10 +24,11 @@ my $c = Stubs::Client->new('aa:aa');
 my $S = sub { Plugins::AudioTimeMachine::PlayerState::get($c) };
 
 # The helpers stood in for: what was asked, answered by the test.
-my (@asked, @indexed);
+my (@asked, @indexed, @indexedCb);
 no warnings 'redefine';
 *Plugins::AudioTimeMachine::HelperManager::resolve = sub { push @asked, { id => $_[0], job => $_[1], cb => $_[2] }; 1 };
-*Plugins::AudioTimeMachine::HelperManager::index = sub { push @indexed, { @_[1 .. $#_] }; 1 };
+*Plugins::AudioTimeMachine::CatalogFinder::run = sub { 0 };   # what follows a build: its own tests (t/56, t/57)
+*Plugins::AudioTimeMachine::HelperManager::index = sub { push @indexed, { @_[1 .. $#_] }; push @indexedCb, $_[0]; 1 };
 use warnings 'redefine';
 my $answer = sub { my ($n, @items) = @_; my $q = $asked[$n]; $q->{cb}->({ status => 'ok', client_id => $q->{id}, epoch_id => $q->{job}{epoch_id}, target_date => $q->{job}{target_date}, items => \@items, found => scalar @items }) };
 my $requests = sub { my @r = map { join(' ', @{ $_->{words} }) . ' <' . ($_->{source} // '') . '>' } @{ $c->{requests} || [] }; $c->{requests} = []; \@r };
@@ -146,6 +148,13 @@ my @soon = grep { $_->{code} == \&Plugins::AudioTimeMachine::Indexing::_soon } @
 ok(@soon == 1 && $soon[0]{at} <= Time::HiRes::time() + 10, 'a scan ended: built ten seconds later, once');
 Stubs::runTimers();
 is_deeply($indexed[-1], { musicbrainz => 1, ua => Plugins::AudioTimeMachine::Jobs::ua() }, 'with MusicBrainz as set');
+$indexedCb[-1]->({ status => 'ok', indexed_tracks => 1, exact_dates => 0 });
+like(Plugins::AudioTimeMachine::Jobs::prefs()->get('index_version'), qr/^\d+\.\d+\.\d+$/, 'built: kept with the plugin\'s version');
+Index::make(Plugins::AudioTimeMachine::HelperManager::indexFile(), []);   # an index, newer than any scan
+my $soon = sub { @Stubs::TIMERS = (); Plugins::AudioTimeMachine::Indexing::init(); scalar grep { $_->{code} == \&Plugins::AudioTimeMachine::Indexing::_soon } @Stubs::TIMERS };
+is($soon->(), 0, 'an index this version built, and no scan since: not built again');
+Plugins::AudioTimeMachine::Jobs::prefs()->set('index_version', '0.0.1-older');
+is($soon->(), 1, 'one an older version built (the plugin updated): built again a minute after Lyrion starts');
 $r = Slim::Control::Request::cli(undef, 'audiotimemachine', 'reindex');
 is_deeply([ $r->{results}{started}, scalar @indexed ], [1, 2], 'reindex');
 open(my $fh, '>', Plugins::AudioTimeMachine::HelperManager::statusFile()) or die;
