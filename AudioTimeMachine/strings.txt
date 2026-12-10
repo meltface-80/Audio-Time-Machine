@@ -120,3 +120,12 @@ PLUGIN_AUDIOTIMEMACHINE_MUSICBRAINZ
 
 PLUGIN_AUDIOTIMEMACHINE_REINDEX
 	EN	Build the index again when I save
+
+PLUGIN_AUDIOTIMEMACHINE_DSP
+	EN	Era Sound (experimental)
+
+PLUGIN_AUDIOTIMEMACHINE_DSP_DESC
+	EN	Plays tracks through Lyrion's SoX to sound like their time: a 1960s AM radio, 1980s FM stereo or vinyl, for everything or for the era stations only (the 60s and 70s stations on AM, the 80s and 90s on FM). FLAC, MP3, Ogg, Opus, WAV, AIFF and WavPack files; others play as they are. Seeking within a track may not work while it is on.
+
+PLUGIN_AUDIOTIMEMACHINE_DSP_NOTE
+	EN	Experimental: not yet tried on every kind of player. If a track won't play, set this to Off and tell us at github.com/meltface-80/Audio-Time-Machine/issues.

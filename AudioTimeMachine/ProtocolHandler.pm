@@ -8,9 +8,14 @@ package Plugins::AudioTimeMachine::ProtocolHandler;
 #   timemachine://station/<station>             an era station (pirate_60s, radio_70s, fm_80s, radio_90s, radio_00s)
 #   timemachine://chart/<UK|US>                 today's chart in past years: the number ones up to this day
 #   timemachine://random/<decade>[/<UK|US>]     the chart for a random day of a decade (1960s ...)
+# And, for the era sound (EXPERIMENTAL, off unless chosen; spec v1 §5): a library track played through SoX.
+#   timemachine://track/<id>?dsp=<profile>      Lyrion is told the track's file (getNextTrack) and a format of this
+#                                               plugin's (formatOverride: tmam, tmfm, tmvy) that custom-convert.conf
+#                                               streams through SoX's filters to FLAC; a file SoX can't read plays as it is
 #   parse($url)        (mode, \%params) of a shortcut, or () when it is not one
 #   url($mode, \%p)    the shortcut for a mode
 #   title($url)        its name
+#   trackUrl($id, $dsp)   a track's era-sound URL; trackOf($url): (id, dsp) of one
 
 use strict;
 use warnings;
@@ -18,6 +23,13 @@ use Plugins::AudioTimeMachine::Pick;
 
 my %TITLE = (otd => 'On This Day', drift => 'Time-Travel Drift');
 our %STATION_NAME = (pirate_60s => '60s Pirate Radio', radio_70s => '70s Radio', fm_80s => '80s FM', radio_90s => '90s Radio', radio_00s => '00s Radio');
+
+our %DSP = (am_1960s => 'tmam', fm_1980s => 'tmfm', vinyl => 'tmvy');
+our %DSP_NAME = (none => 'Off', am_1960s => '1960s AM Radio', fm_1980s => '1980s FM Stereo', vinyl => 'Vinyl');
+my %SOX_READS = map { ($_ => 1) } qw(flc mp3 ogg ops wav aif wvp);   # Lyrion's types SoX reads from a file
+
+sub trackUrl { my ($id, $dsp) = @_; "timemachine://track/$id?dsp=$dsp" }
+sub trackOf { my $url = shift // ''; $url =~ m{^timemachine://track/(\d+)\?dsp=([a-z0-9_]+)$} && $DSP{$2} ? ($1, $2) : () }
 
 sub parse {
 	my $url = shift // '';
@@ -72,8 +84,39 @@ sub contentType { 'tm' }
 
 sub getIcon { eval { Plugins::AudioTimeMachine::Plugin->_pluginDataFor('icon') } || '' }
 
+sub _libraryTrack { my $id = shift; eval { Slim::Schema->find('Track', $id) } }
+
+# A track: its file, for Lyrion to stream through the era sound.
+sub getNextTrack {
+	my ($class, $song, $successCb, $errorCb) = @_;
+	my $url = $song->_track->url;
+	my ($id) = trackOf($url);
+	my $t = defined $id ? _libraryTrack($id) : undef;
+	my $path = $t ? eval { $t->path } : undef;
+	return $errorCb->('PROBLEM_OPENING', $url) unless $path && -r $path;
+	$song->_currentTrack($t);
+	$successCb->();
+}
+
+sub formatOverride {
+	my ($class, $song) = @_;
+	my $type = Slim::Music::Info::contentType($song->currentTrack);
+	my (undef, $dsp) = trackOf($song->_track->url);
+	return $dsp && $SOX_READS{$type} ? $DSP{$dsp} : $type;
+}
+
 sub getMetadataFor {
 	my ($class, $client, $url) = @_;
+	if (my ($id, $dsp) = trackOf($url)) {
+		my $t = _libraryTrack($id) or return { title => "Track $id" };
+		my %m = map { my $v = eval { $t->$_ }; defined $v ? ($_ => $v) : () } qw(title tracknum disc secs year coverid);
+		$m{artist} = eval { $t->artistName };
+		$m{album} = eval { $t->album->title };
+		$m{duration} = delete $m{secs};
+		$m{cover} = $m{icon} = "/music/$m{coverid}/cover.png" if $m{coverid};
+		$m{type} = 'Era sound: ' . $DSP_NAME{$dsp};
+		return \%m;
+	}
 	return { title => title($url), artist => 'Audio Time-Machine', cover => $class->getIcon, icon => $class->getIcon };
 }
 

@@ -23,3 +23,4 @@
   - Library Date Index: how many tracks have a release day, and building it again.
 - One-tap shortcuts (`timemachine://otd`, `drift`, `station/…`, `chart/…`, `random/…`) play their mode when played, so they can be favourites and pinned to Material's Home. Pin to Home (`audiotimemachine otd_pin` / `drift_pin`) adds On This Day or Drift to your Favourites and to the Home menu of SqueezePlay controllers, and is kept across restarts.
 - A settings page (Settings > Plugins > Audio Time-Machine) for all of these, plus MusicBrainz, Wikipedia (credited, with its CC BY-SA licence), the folder of your chart files, the speech program, and building the date index again.
+- Era sound (experimental, off unless chosen, not yet heard on a real server): tracks played through Lyrion's own SoX as 1960s AM radio, 1980s FM radio or worn vinyl, for everything or for the era stations only (60s and 70s as AM, 80s and 90s as FM). Files SoX can't read (such as AAC) play as they are.
