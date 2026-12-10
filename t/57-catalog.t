@@ -160,6 +160,19 @@ ok(!Plugins::AudioTimeMachine::CatalogFinder::run(), 'streaming services off: no
 $P->(svc_share => 50); $P->(musicbrainz => 0);
 ok(!Plugins::AudioTimeMachine::CatalogFinder::run(), 'MusicBrainz off: none');
 $P->(musicbrainz => 1);
+{
+	no warnings 'redefine';
+	my %busy = (index => 1);
+	local *Plugins::AudioTimeMachine::HelperManager::running = sub { $busy{ $_[0] } ? 1 : 0 };
+	local *Plugins::AudioTimeMachine::DayFinder::running = sub { $busy{days} ? 1 : 0 };
+	@Stubs::TIMERS = ();
+	ok(!Plugins::AudioTimeMachine::CatalogFinder::run(), 'not while the index is built (it asks MusicBrainz too)');
+	Plugins::AudioTimeMachine::CatalogFinder::_soon();
+	my ($t) = grep { $_->{code} == \&Plugins::AudioTimeMachine::CatalogFinder::_soon } @Stubs::TIMERS;
+	ok($t && abs($t->{at} - Time::HiRes::time() - 600) < 5 && !@steps, '...its own timer waits its turn, ten minutes');
+	%busy = (days => 1);
+	ok(!Plugins::AudioTimeMachine::CatalogFinder::run(), '...nor while release days are asked about');
+}
 @Stubs::TIMERS = ();
 ok(Plugins::AudioTimeMachine::CatalogFinder::run(), 'otherwise built');
 ok(!Plugins::AudioTimeMachine::CatalogFinder::run(), '...once at a time');
