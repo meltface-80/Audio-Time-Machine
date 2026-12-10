@@ -11,6 +11,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Perl modules and programs the tests need
-        run: sudo apt-get update && sudo apt-get install -y libjson-xs-perl libdbi-perl libdbd-sqlite3-perl libproc-background-perl libaudio-scan-perl sox
+        run: sudo apt-get update && sudo apt-get install -y libjson-xs-perl libdbi-perl libdbd-sqlite3-perl libproc-background-perl libaudio-scan-perl libtemplate-perl sox
       - name: Tests
         run: prove -lr t

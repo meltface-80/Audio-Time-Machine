@@ -42,7 +42,7 @@ jobs:
           echo "GO=$GO" >> "$GITHUB_ENV"
       - name: Perl modules the tests need
         if: env.GO == '1'
-        run: sudo apt-get update && sudo apt-get install -y libjson-xs-perl libdbi-perl libdbd-sqlite3-perl libproc-background-perl libaudio-scan-perl sox
+        run: sudo apt-get update && sudo apt-get install -y libjson-xs-perl libdbi-perl libdbd-sqlite3-perl libproc-background-perl libaudio-scan-perl libtemplate-perl sox
       - name: Tests
         if: env.GO == '1'
         run: prove -lr t

@@ -1,0 +1,59 @@
+[% PROCESS settings/header.html %]
+[% BLOCK pick %]<select class="stdedit" name="pref_[% name %]" id="pref_[% name %]">
+[% FOREACH c = list %]<option value="[% c.value %]" [% IF prefs.${"pref_$name"} == c.value %]selected="selected"[% END %]>[% c.label %]</option>
+[% END %]</select>[% END %]
+[% BLOCK genres %]<div class="atm-genres">[% FOREACH g = list %]<label style="display:inline-block;min-width:14em"><input type="checkbox" name="pref_[% name %]" value="[% g.value | html %]" [% IF g.on %]checked="checked"[% END %]> [% g.name | html %]</label>
+[% END %][% IF !list.size %][% 'PLUGIN_AUDIOTIMEMACHINE_NO_GENRES' | string %][% END %]</div>[% END %]
+
+[% WRAPPER setting title="PLUGIN_AUDIOTIMEMACHINE_OTD" desc="PLUGIN_AUDIOTIMEMACHINE_OTD_DESC" %]
+[% PROCESS pick name="otd_unit" list=choices.otd_unit %]
+<select class="stdedit" name="pref_otd_order" id="pref_otd_order">
+<option value="shuffle" [% IF prefs.pref_otd_order == 'shuffle' %]selected="selected"[% END %]>[% 'PLUGIN_AUDIOTIMEMACHINE_SHUFFLED' | string %]</option>
+<option value="chronological" [% IF prefs.pref_otd_order == 'chronological' %]selected="selected"[% END %]>[% 'PLUGIN_AUDIOTIMEMACHINE_OLDEST_FIRST' | string %]</option>
+</select>
+[% PROCESS pick name="year_span" list=choices.year_span %]
+<div>[% 'PLUGIN_AUDIOTIMEMACHINE_AT_MOST' | string %] <input type="text" class="stdedit" size="4" name="pref_otd_limit" value="[% prefs.pref_otd_limit %]"> [% 'PLUGIN_AUDIOTIMEMACHINE_TRACKS_OR' | string %]
+<input type="text" class="stdedit" size="3" name="pref_otd_album_limit" value="[% prefs.pref_otd_album_limit %]"> [% 'PLUGIN_AUDIOTIMEMACHINE_ALBUMS' | string %]</div>
+[% END %]
+
+[% WRAPPER setting title="PLUGIN_AUDIOTIMEMACHINE_GENRES" desc="PLUGIN_AUDIOTIMEMACHINE_GENRES_DESC" %]
+[% PROCESS genres name="excluded_genres" list=excluded_genres %]
+[% END %]
+
+[% WRAPPER setting title="PLUGIN_AUDIOTIMEMACHINE_DRIFT" desc="PLUGIN_AUDIOTIMEMACHINE_DRIFT_DESC" %]
+<div>[% 'PLUGIN_AUDIOTIMEMACHINE_START_DATE' | string %] <input type="text" class="stdedit" size="10" name="pref_drift_start" value="[% prefs.pref_drift_start %]">
+[% PROCESS pick name="drift_rate" list=choices.drift_rate %] [% PROCESS pick name="drift_source" list=choices.drift_source %]</div>
+<div>[% 'PLUGIN_AUDIOTIMEMACHINE_WINDOW' | string %] <input type="text" class="stdedit" size="3" name="pref_drift_window_days" value="[% prefs.pref_drift_window_days %]"></div>
+<div><label><input type="checkbox" name="pref_drift_own_genres" value="1" [% IF prefs.pref_drift_own_genres %]checked="checked"[% END %]> [% 'PLUGIN_AUDIOTIMEMACHINE_DRIFT_OWN_GENRES' | string %]</label></div>
+[% PROCESS genres name="drift_excluded_genres" list=drift_excluded_genres %]
+[% END %]
+
+[% WRAPPER setting title="PLUGIN_AUDIOTIMEMACHINE_BUMPERS" desc="PLUGIN_AUDIOTIMEMACHINE_BUMPERS_DESC" %]
+<div><label><input type="checkbox" name="pref_interstitials" value="1" [% IF prefs.pref_interstitials %]checked="checked"[% END %]> [% 'PLUGIN_AUDIOTIMEMACHINE_BUMPERS_ON' | string %]</label>
+<input type="text" class="stdedit" size="3" name="pref_interstitial_freq" value="[% prefs.pref_interstitial_freq %]"> [% 'PLUGIN_AUDIOTIMEMACHINE_TRACKS' | string %]</div>
+<div>[% 'PLUGIN_AUDIOTIMEMACHINE_TTS' | string %] <select class="stdedit" name="pref_tts">
+[% FOREACH t = ['auto', 'espeak-ng', 'espeak', 'piper', 'off'] %]<option value="[% t %]" [% IF prefs.pref_tts == t %]selected="selected"[% END %]>[% t %]</option>[% END %]
+</select> [% 'PLUGIN_AUDIOTIMEMACHINE_PIPER_MODEL' | string %] <input type="text" class="stdedit" size="40" name="pref_piper_model" value="[% prefs.pref_piper_model | html %]"></div>
+<div class="prefDesc">[% IF tts_found %][% 'PLUGIN_AUDIOTIMEMACHINE_TTS_FOUND' | string %] [% tts_found %][% ELSE %][% 'PLUGIN_AUDIOTIMEMACHINE_TTS_NONE' | string %][% END %]</div>
+[% END %]
+
+[% WRAPPER setting title="PLUGIN_AUDIOTIMEMACHINE_CHARTS" desc="PLUGIN_AUDIOTIMEMACHINE_CHARTS_DESC" %]
+<div>[% PROCESS pick name="chart_region" list=choices.chart_region %] [% 'PLUGIN_AUDIOTIMEMACHINE_CHART_COUNT' | string %]
+<input type="text" class="stdedit" size="3" name="pref_chart_count" value="[% prefs.pref_chart_count %]"></div>
+<div><label><input type="checkbox" name="pref_wiki" value="1" [% IF prefs.pref_wiki %]checked="checked"[% END %]> [% 'PLUGIN_AUDIOTIMEMACHINE_WIKI' | string %]</label></div>
+<div class="prefDesc">[% 'PLUGIN_AUDIOTIMEMACHINE_WIKI_CREDIT' | string %] <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank">CC BY-SA 4.0</a></div>
+<div>[% 'PLUGIN_AUDIOTIMEMACHINE_CHARTS_DIR' | string %] <input type="text" class="stdedit" size="40" name="pref_charts_dir" value="[% prefs.pref_charts_dir | html %]">
+[% IF charts_dir_missing %]<span style="color:#c00">[% 'PLUGIN_AUDIOTIMEMACHINE_NO_SUCH_FOLDER' | string %]</span>[% END %]</div>
+<div class="prefDesc">[% 'PLUGIN_AUDIOTIMEMACHINE_CSV_DESC' | string %]</div>
+[% END %]
+
+[% WRAPPER setting title="PLUGIN_AUDIOTIMEMACHINE_INDEX" desc="PLUGIN_AUDIOTIMEMACHINE_INDEX_DESC" %]
+<div>[% IF index.status == 'ok' %][% index.indexed_tracks %] [% 'PLUGIN_AUDIOTIMEMACHINE_INDEX_TRACKS' | string %] [% index.exact_dates %] ([% index.exact_pct %]%)
+[% ELSIF index.status == 'running' %][% 'PLUGIN_AUDIOTIMEMACHINE_INDEX_RUNNING' | string %][% IF index.total %] ([% index.done %] / [% index.total %])[% END %]
+[% ELSIF index.status == 'error' %][% 'PLUGIN_AUDIOTIMEMACHINE_INDEX_ERROR' | string %] [% index.error | html %]
+[% ELSE %][% 'PLUGIN_AUDIOTIMEMACHINE_INDEX_NONE' | string %][% END %]</div>
+<div><label><input type="checkbox" name="pref_musicbrainz" value="1" [% IF prefs.pref_musicbrainz %]checked="checked"[% END %]> [% 'PLUGIN_AUDIOTIMEMACHINE_MUSICBRAINZ' | string %]</label></div>
+<div><label><input type="checkbox" name="reindex" value="1"> [% 'PLUGIN_AUDIOTIMEMACHINE_REINDEX' | string %]</label></div>
+[% END %]
+
+[% PROCESS settings/footer.html %]
