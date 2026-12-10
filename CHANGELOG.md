@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- repo.xml points at v0.0.4's AudioTimeMachine.zip and its sha1, so Lyrion's Manage Plugins offers the update.
+
 ## v0.0.4
 
 - Fixed: with an era sound chosen (experimental), nothing played after the spoken bumper. Lyrion hands a track whose handler can take over playback (as the shortcuts' handler can) to that handler and streams nothing itself, and the era-sound tracks had that handler. They are now streamed by Lyrion's own file handler, through SoX's filters, and can be moved through: a seek starts SoX at the time asked. The tests now play a track as Lyrion does, with the handler Lyrion would use.
