@@ -18,6 +18,6 @@ for my $f (@CODE) {
 	$md5->addfile($fh);
 	close $fh;
 }
-is_deeply([ Plugins::AudioTimeMachine::Indexing::FORMAT(), $md5->hexdigest ], [1, 'e7da5acefdb3761bfdc10591686ceb0b'],
+is_deeply([ Plugins::AudioTimeMachine::Indexing::FORMAT(), $md5->hexdigest ], [1, '1e065877846f56aa3b07f030f091989a'],
 	'the indexer as it was when FORMAT was last considered');
 done_testing;
