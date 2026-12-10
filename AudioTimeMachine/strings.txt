@@ -1,0 +1,5 @@
+PLUGIN_AUDIOTIMEMACHINE
+	EN	Audio Time-Machine
+
+PLUGIN_AUDIOTIMEMACHINE_DESC
+	EN	Plays your library by date: On This Day, Time-Travel Drift, and Historical Charts & Radio.

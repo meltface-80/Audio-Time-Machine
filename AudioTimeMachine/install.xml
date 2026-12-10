@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<extension>
+	<id>7f8a9c10-4b2e-4d91-9a11-88c3e109f4a2</id>
+	<name>PLUGIN_AUDIOTIMEMACHINE</name>
+	<module>Plugins::AudioTimeMachine::Plugin</module>
+	<version>0.0.1</version>
+	<description>PLUGIN_AUDIOTIMEMACHINE_DESC</description>
+	<creator>MusicD Projects</creator>
+	<homepageURL>https://github.com/meltface-80/Audio-Time-Machine</homepageURL>
+	<icon>plugins/AudioTimeMachine/html/images/audiotimemachine_svg.png</icon>
+	<defaultState>enabled</defaultState>
+	<category>misc</category>
+	<targetApplication>
+		<id>SlimServer</id>
+		<minVersion>9.0.0</minVersion>
+		<maxVersion>*</maxVersion>
+	</targetApplication>
+	<optionsURL>plugins/AudioTimeMachine/settings/basic.html</optionsURL>
+</extension>
