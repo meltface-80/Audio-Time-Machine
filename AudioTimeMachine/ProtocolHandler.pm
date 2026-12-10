@@ -86,10 +86,13 @@ sub getIcon { eval { Plugins::AudioTimeMachine::Plugin->_pluginDataFor('icon') }
 
 sub _libraryTrack { my $id = shift; eval { Slim::Schema->find('Track', $id) } }
 
-# A track: its file, for Lyrion to stream through the era sound.
+# A track: its file, for Lyrion to stream through the era sound. A shortcut: yes, go on.
 sub getNextTrack {
 	my ($class, $song, $successCb, $errorCb) = @_;
 	my $url = $song->_track->url;
+	# a shortcut has no track to be found: Lyrion goes on to play it, and overridePlayback starts its mode. (Lyrion
+	# asks here first, of any handler that can getNextTrack, and plays nothing that is refused.)
+	return $successCb->() if parse($url);
 	my ($id) = trackOf($url);
 	my $t = defined $id ? _libraryTrack($id) : undef;
 	my $path = $t ? eval { $t->path } : undef;

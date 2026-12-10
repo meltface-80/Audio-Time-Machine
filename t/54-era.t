@@ -63,6 +63,7 @@ my ($ok, $err) = (0);
 my $song = Stubs::Song->new($url);
 $H->getNextTrack($song, sub { $ok++ }, sub { $err = [@_] });
 is_deeply([ $ok, $song->currentTrack->path ], [1, "$FindBin::Bin/data/a.flac"], 'Lyrion is given the track\'s file');
+is(Stubs::lyrionPlays($H, $c, $url), 'streamed', '...and streams it (not taken for a shortcut)');
 is($H->formatOverride($song), 'tmam', '...as the era sound\'s format');
 $song = Stubs::Song->new($H->can('trackUrl')->(43, 'fm_1980s'));
 $H->getNextTrack($song, sub { $ok++ }, sub { $err = [@_] });
