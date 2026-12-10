@@ -3,7 +3,7 @@
 	<id>7f8a9c10-4b2e-4d91-9a11-88c3e109f4a2</id>
 	<name>PLUGIN_AUDIOTIMEMACHINE</name>
 	<module>Plugins::AudioTimeMachine::Plugin</module>
-	<version>0.0.1</version>
+	<version>0.0.2</version>
 	<description>PLUGIN_AUDIOTIMEMACHINE_DESC</description>
 	<creator>MusicD Projects</creator>
 	<homepageURL>https://github.com/meltface-80/Audio-Time-Machine</homepageURL>

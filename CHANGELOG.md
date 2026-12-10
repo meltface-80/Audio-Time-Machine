@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.0.2
 
 - The catalog never asks MusicBrainz while the index is being built or release days are being asked about (both ask it too, and it takes one request a second): its own timer waits ten minutes instead, and a build starts it when done.
 - After an update, the date index is built again a minute after Lyrion starts (the plugin's version is kept with it), so what the new version does for the library, such as release days for albums from Qobuz, starts without waiting for a scan.
