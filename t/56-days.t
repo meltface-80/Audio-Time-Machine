@@ -85,10 +85,13 @@ sub search { my ($s, $cb, $q) = @_; Slim::Utils::Timers::setTimer(undef, time(),
 package main;
 no warnings 'redefine';
 *Plugins::AudioTimeMachine::HelperManager::index = sub { $_[0]->({ status => 'ok', indexed_tracks => 1, exact_dates => 0 }); 1 };
+my $catalogue = 0;
+*Plugins::AudioTimeMachine::CatalogFinder::run = sub { $catalogue++ };
 put(Plugins::AudioTimeMachine::HelperManager::askFile(), [ { key => "a\tb", artist => 'A', title => 'B' } ]);
 Plugins::AudioTimeMachine::Indexing::start();
 ok(Plugins::AudioTimeMachine::DayFinder::running(), 'the index built: the albums it left without a day are asked about');
 Stubs::runTimers(50);
+is($catalogue, 1, '...and then the catalog kept up to date');
 *Plugins::AudioTimeMachine::Indexing::start = sub { push @rebuilt, 1; 1 };
 use warnings 'redefine';
 my $f = Plugins::AudioTimeMachine::HelperManager::foundFile();

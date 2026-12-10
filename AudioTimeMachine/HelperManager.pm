@@ -15,7 +15,9 @@ package Plugins::AudioTimeMachine::HelperManager;
 #   resolve($id, $job, $cb)   tm_resolver.pl for player [id]: [cb]->($manifest, $why)
 #   index($cb, %o)        tm_db_indexer.pl (o: musicbrainz, mb_max, mb_secs, ua): [cb]->($status, $why)
 #   canRun()              1 when Lyrion's perl can start them here
-#   cacheDir(), indexFile(), statusFile(), foundFile(), askFile(), lmsDb()
+#   cacheDir(), indexFile(), statusFile(), foundFile(), askFile(), catalogFile(), catalogAskFile(), catalogMaiFile(), lmsDb()
+#   catalog($mode, $cb, %o)   tm_catalog.pl's plan or build step (o: own, similar, secs, ua): [cb]->($status) or
+#                             (undef, why)
 
 use strict;
 use warnings;
@@ -48,6 +50,9 @@ sub indexFile  { catfile(cacheDir(), 'timemachine_index.db') }
 sub statusFile { catfile(cacheDir(), 'index-status.json') }
 sub foundFile  { catfile(cacheDir(), 'found-days.json') }   # release days found on Lyrion's thread (DayFinder.pm)
 sub askFile    { catfile(cacheDir(), 'ask-days.json') }     # the albums the indexer left without one
+sub catalogFile { catfile(cacheDir(), 'catalog.db') }       # music the library hasn't (Catalog.pm)
+sub catalogAskFile { catfile(cacheDir(), 'catalog-ask.json') }   # artists for Music & Artist Information to be asked about
+sub catalogMaiFile { catfile(cacheDir(), 'catalog-mai.json') }   # and what it said
 
 # Lyrion's library.db, when its library is SQLite (the only one the helpers read).
 sub lmsDb {
@@ -179,6 +184,22 @@ sub index {
 	push @args, '--found-file', foundFile(), '--ask-file', askFile();
 	# no limit in all (a big library's files take long); stopped when the status file goes 15 minutes unchanged
 	return run({ name => 'index', script => 'tm_db_indexer.pl', args => \@args, out => $status, watch => $status, stall => 900, cb => $done });
+}
+
+sub catalog {
+	my ($mode, $cb, %o) = @_;
+	my $lms = lmsDb();
+	unless ($lms) {
+		Slim::Utils::Timers::setTimer(undef, Time::HiRes::time(), sub { _call($cb, undef, "Lyrion's library isn't an SQLite database this plugin can read") });
+		return 0;
+	}
+	my $status = catfile(cacheDir(), "catalog-$mode.json");
+	my $secs = $o{secs} || 1200;
+	my @args = ('--lms-db', $lms, '--catalog-db', catalogFile(), '--status-file', $status, '--mode', $mode, '--ask-file', catalogAskFile(),
+		'--mai-file', catalogMaiFile(), '--own', $o{own} ? 1 : 0, '--similar', $o{similar} ? 1 : 0, '--secs', $secs);
+	push @args, '--ua', $o{ua} if $o{ua};
+	return run({ name => 'catalog', script => 'tm_catalog.pl', args => \@args, out => $status, watch => $status, stall => 600, limit => $secs + 600,
+		cb => sub { my ($s, $why) = @_; ($s && ($s->{status} // '') eq 'ok') ? $cb->($s) : $cb->(undef, $why || ($s && $s->{error}) || 'the catalog builder ended without finishing') } });
 }
 
 1;
