@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.0.3
 
 - Fixed: nothing played from a shortcut (a favourite, a Home item, Lyrion's menus). Lyrion tells the plugin of
   your own `playlist play timemachine://…` after the mode it started has begun, and the plugin took that as you
