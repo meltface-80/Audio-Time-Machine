@@ -6,9 +6,10 @@ package Plugins::AudioTimeMachine::CatalogFinder;
 # the helper's plan (the library's artists, and which to ask about); when the Music & Artist Information plugin is
 # installed, it asked about each of those in turn (its discography: MusicBrainz's albums, with dates), its answers
 # kept in a file; then the helper's build (those answers saved, similar artists from ListenBrainz, the rest asked of
-# MusicBrainz, for at most twenty minutes).
+# MusicBrainz, for at most twenty minutes). Never while the index is built or release days are asked about (they ask
+# MusicBrainz too, which takes one request a second): its own timer then waits TURN, and the build starts it after.
 #   init($log)   (and a run five minutes after Lyrion starts, when there is an index)
-#   run()        started: 1, or 0 when it is running already or is off
+#   run()        started: 1, or 0 when it is running already, is off, or waits its turn
 #   running()
 #   status()     the last build's status: { status, artists_own, artists_similar, albums, albums_with_day, pending, at }
 
@@ -19,6 +20,7 @@ use Time::HiRes ();
 use File::Spec::Functions qw(catfile);
 use Slim::Utils::PluginManager;
 use Slim::Utils::Timers;
+use Plugins::AudioTimeMachine::DayFinder;
 use Plugins::AudioTimeMachine::HelperManager;
 use Plugins::AudioTimeMachine::Jobs;
 use Plugins::AudioTimeMachine::Nested;
@@ -28,6 +30,7 @@ use constant AGAIN => 3600;    # seconds to the next run while artists are left 
 use constant DAILY => 86400;   # and when none are
 use constant GAP   => 1.1;     # seconds between artists asked of Music & Artist Information (MusicBrainz's pace)
 use constant WAIT  => 30;      # seconds it is given for one
+use constant TURN  => 600;     # seconds its timer waits while the index is built or release days asked about
 use constant MAI   => 'Plugins::MusicArtistInfo::Plugin';
 
 my ($log, $busy);
@@ -64,10 +67,16 @@ sub _again {
 	Slim::Utils::Timers::setTimer(undef, Time::HiRes::time() + $secs, \&_soon);
 }
 
-sub _soon { return if Plugins::AudioTimeMachine::Nested::later(\&_soon); run() }
+sub _waits { Plugins::AudioTimeMachine::HelperManager::running('index') || Plugins::AudioTimeMachine::DayFinder::running() }
+
+sub _soon {
+	return if Plugins::AudioTimeMachine::Nested::later(\&_soon);
+	return _again(TURN) if _waits();
+	run();
+}
 
 sub run {
-	return 0 if $busy || Plugins::AudioTimeMachine::HelperManager::running('catalog') || !_on();
+	return 0 if $busy || Plugins::AudioTimeMachine::HelperManager::running('catalog') || _waits() || !_on();
 	$busy = 1;
 	my %o = (own => _src('own'), similar => _src('similar'), ua => Plugins::AudioTimeMachine::Jobs::ua());
 	my $end = sub {

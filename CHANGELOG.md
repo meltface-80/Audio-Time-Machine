@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The catalog never asks MusicBrainz while the index is being built or release days are being asked about (both ask it too, and it takes one request a second): its own timer waits ten minutes instead, and a build starts it when done.
 - After an update, the date index is built again a minute after Lyrion starts (the plugin's version is kept with it), so what the new version does for the library, such as release days for albums from Qobuz, starts without waiting for a scan.
 - A library of Qobuz albums only (no files) gets its release days: Lyrion keeps, for an album added from Qobuz, the year it came to Qobuz (often a reissue's), so Qobuz's original release date is now taken even in an earlier year, as Music & Artist Information's is (TIDAL's, Deezer's and Spotify's still only in the year the album has). When the album isn't among Qobuz's answers by its id, another edition of it (the same artist and title, such as a remaster) gives its original date, the earliest. Before, a Qobuz library kept its streaming years, so Drift in 1965 or the 60s station found little or nothing.
 - A start that finds nothing to play says why in Lyrion's log at its default level, not only on the player's screen (which Material doesn't show).
