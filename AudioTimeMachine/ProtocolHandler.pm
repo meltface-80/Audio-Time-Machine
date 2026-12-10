@@ -9,9 +9,10 @@ package Plugins::AudioTimeMachine::ProtocolHandler;
 #   timemachine://chart/<UK|US>                 today's chart in past years: the number ones up to this day
 #   timemachine://random/<decade>[/<UK|US>]     the chart for a random day of a decade (1960s ...)
 # And, for the era sound (EXPERIMENTAL, off unless chosen; spec v1 §5): a library track played through SoX.
-#   timemachine://track/<id>?dsp=<profile>      Lyrion is told the track's file (getNextTrack) and a format of this
-#                                               plugin's (formatOverride: tmam, tmfm, tmvy) that custom-convert.conf
-#                                               streams through SoX's filters to FLAC; a file SoX can't read plays as it is
+#   timemachine://track/<id>?dsp=<profile>      Lyrion is given the track's file (getNextTrack) and EraHandler to stream
+#                                               it with: a format of this plugin's (tmam, tmfm, tmvy) that
+#                                               custom-convert.conf streams through SoX's filters to FLAC. A file SoX
+#                                               can't read is given Lyrion's file handler: it plays as it is
 #   parse($url)        (mode, \%params) of a shortcut, or () when it is not one
 #   url($mode, \%p)    the shortcut for a mode
 #   title($url)        its name
@@ -20,6 +21,7 @@ package Plugins::AudioTimeMachine::ProtocolHandler;
 use strict;
 use warnings;
 use Plugins::AudioTimeMachine::Pick;
+use Plugins::AudioTimeMachine::EraHandler ();
 
 my %TITLE = (otd => 'On This Day', drift => 'Time-Travel Drift');
 our %STATION_NAME = (pirate_60s => '60s Pirate Radio', radio_70s => '70s Radio', fm_80s => '80s FM', radio_90s => '90s Radio', radio_00s => '00s Radio');
@@ -86,7 +88,8 @@ sub getIcon { eval { Plugins::AudioTimeMachine::Plugin->_pluginDataFor('icon') }
 
 sub _libraryTrack { my $id = shift; eval { Slim::Schema->find('Track', $id) } }
 
-# A track: its file, for Lyrion to stream through the era sound. A shortcut: yes, go on.
+# A track: its file, and what streams it: through the era sound when SoX reads it (EraHandler), else as it is. Never
+# this handler, as Lyrion gives a song whose handler can overridePlayback to it and streams nothing. A shortcut: go on.
 sub getNextTrack {
 	my ($class, $song, $successCb, $errorCb) = @_;
 	my $url = $song->_track->url;
@@ -98,14 +101,8 @@ sub getNextTrack {
 	my $path = $t ? eval { $t->path } : undef;
 	return $errorCb->('PROBLEM_OPENING', $url) unless $path && -r $path;
 	$song->_currentTrack($t);
+	$song->_currentTrackHandler($SOX_READS{ Slim::Music::Info::contentType($t) // '' } ? 'Plugins::AudioTimeMachine::EraHandler' : 'Slim::Player::Protocols::File');
 	$successCb->();
-}
-
-sub formatOverride {
-	my ($class, $song) = @_;
-	my $type = Slim::Music::Info::contentType($song->currentTrack);
-	my (undef, $dsp) = trackOf($song->_track->url);
-	return $dsp && $SOX_READS{$type} ? $DSP{$dsp} : $type;
 }
 
 sub getMetadataFor {

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fixed: with an era sound chosen (experimental), nothing played after the spoken bumper. Lyrion hands a track whose handler can take over playback (as the shortcuts' handler can) to that handler and streams nothing itself, and the era-sound tracks had that handler. They are now streamed by Lyrion's own file handler, through SoX's filters, and can be moved through: a seek starts SoX at the time asked. The tests now play a track as Lyrion does, with the handler Lyrion would use.
 - Fixed: replacing the playlist within a few seconds of the plugin queueing tracks (at a start, or as Drift adds more) did not end the mode, so Drift could go on adding to what you had chosen. The plugin now tells its own changes from yours by what is in the playlist (only what it queued), not by a time window. Found by the new real-Lyrion test.
 - The spoken bumpers and the plugin's own `timemachine://` URLs are no longer counted as library tracks: Lyrion keeps any file a player played as a track, so once played they entered the date index (counted in its totals) and their artist, "Audio Time-Machine", was asked about for the catalog and its album for a release day.
 - Fixed: a Lyrion scan that ended while the date index was being built (as when the plugin is new, or the library is first imported, and the index starts a minute after Lyrion does) was left out of the index until the next scan or restart. The index is now built again once the build under way ends.
