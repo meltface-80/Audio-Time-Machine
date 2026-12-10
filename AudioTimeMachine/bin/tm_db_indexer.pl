@@ -5,8 +5,9 @@
 # file's tags (IndexBuild.pm), shared across its album, then from MusicBrainz when asked (IndexEnrich.pm). The new index
 # is written beside the old one and renamed over it. While it runs, and when it ends, it writes the status file
 # (a temporary file, renamed), and at the end prints the same JSON on STDOUT.
-#   perl tm_db_indexer.pl [--inc-file F] --lms-db library.db --index-db timemachine_index.db --status-file status.json
+#   perl tm_db_indexer.pl [--inc-file F] --lms-db library.db --index-db timemachine_index.db --status-file status.json [--quiet 1]
 #                         [--musicbrainz 0|1] [--mb-max N] [--mb-secs N] [--ua "Agent/1 (url)"]
+# (--quiet 1: nothing on STDOUT, as when Lyrion starts it: its STDOUT may be Lyrion's log)
 # --inc-file names a file of paths, one a line (Lyrion's @INC, for its bundled DBI, DBD::SQLite, JSON::XS, Audio::Scan).
 
 use strict;
@@ -37,6 +38,7 @@ use Plugins::AudioTimeMachine::IndexEnrich;
 use Plugins::AudioTimeMachine::MusicBrainz;
 
 my %o = (@ARGV % 2 ? () : @ARGV);
+open(STDOUT, '>', File::Spec->devnull) if $o{'--quiet'};
 my ($lmsDb, $index, $statusFile) = @o{qw(--lms-db --index-db --status-file)};
 unless ($lmsDb && $index) { print STDERR "usage: tm_db_indexer.pl --lms-db F --index-db F [--status-file F]\n"; exit 2 }
 my $started = Time::HiRes::time();

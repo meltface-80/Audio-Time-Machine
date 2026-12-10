@@ -4,7 +4,8 @@
 # the job (JSON), chooses what to play from timemachine_index.db (Resolver.pm), fetches Wikipedia's number ones when a
 # chart needs them and they are not kept yet, and writes the manifest (JSON) to --out-file: a temporary file, then
 # renamed. It prints the same JSON on STDOUT.
-#   perl tm_resolver.pl [--inc-file F] --job-file job.json --out-file manifest.json
+#   perl tm_resolver.pl [--inc-file F] --job-file job.json --out-file manifest.json [--quiet 1]
+# (--quiet 1: nothing on STDOUT, as when Lyrion starts it: its STDOUT may be Lyrion's log)
 
 use strict;
 use warnings;
@@ -29,6 +30,7 @@ use JSON::XS ();
 use Plugins::AudioTimeMachine::Resolver;
 
 my %o = (@ARGV % 2 ? () : @ARGV);
+open(STDOUT, '>', File::Spec->devnull) if $o{'--quiet'};
 my ($jobFile, $outFile) = @o{qw(--job-file --out-file)};
 unless ($jobFile && $outFile) { print STDERR "usage: tm_resolver.pl --job-file F --out-file F\n"; exit 2 }
 my $json = JSON::XS->new->utf8->canonical;
