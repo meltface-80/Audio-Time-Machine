@@ -17,6 +17,13 @@ plan skip_all => 'Audio::Scan, DBD::SQLite and JSON::XS are needed' unless eval 
 # place, the status file and STDOUT saying what it did.
 my $dir = tempdir(CLEANUP => 1);
 my ($lms, $id) = LmsDb::make($dir);
+{   # what Lyrion keeps of what the plugin played: a spoken bumper (a file in its cache folder) and its own URLs
+	my $l = DBI->connect("dbi:SQLite:dbname=$lms", '', '', { RaiseError => 1 });
+	$l->do(q{INSERT INTO tracks (id, url, urlmd5, title, year, audio, remote, timestamp) VALUES (?, ?, ?, ?, ?, 1, ?, 1000)}, undef, @$_)
+		for [90, 'file:///cache/AudioTimeMachine/bumpers/0a1b.flac', 'md5-90', 'December 10, 1973', undef, 0],
+			[91, 'timemachine://otd', 'md5-91', 'On This Day', undef, 0], [92, 'timemachine://track/1?dsp=vinyl', 'md5-92', 'Song A', 1973, 0];
+	$l->disconnect;
+}
 my $index = "$dir/timemachine_index.db";
 my $status = "$dir/status.json";
 my $script = "$FindBin::Bin/../AudioTimeMachine/bin/tm_db_indexer.pl";

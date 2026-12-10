@@ -19,6 +19,7 @@ package Plugins::AudioTimeMachine::Catalog;
 use strict;
 use warnings;
 use Plugins::AudioTimeMachine::Dates;
+use Plugins::AudioTimeMachine::IndexBuild ();
 use Plugins::AudioTimeMachine::IndexDB;
 use Plugins::AudioTimeMachine::Normalizer;
 
@@ -70,7 +71,7 @@ sub libraryArtists {
 	# Lyrion's roles: ARTIST 1, ALBUMARTIST 5
 	my $rows = $lms->selectall_arrayref(q{SELECT c.name, c.musicbrainz_id, COUNT(DISTINCT ct.track) AS n FROM contributors c
 		JOIN contributor_track ct ON ct.contributor = c.id AND ct.role IN (1, 5) JOIN tracks t ON t.id = ct.track AND t.audio = 1
-		GROUP BY c.id ORDER BY n DESC, c.name});
+		AND } . $Plugins::AudioTimeMachine::IndexBuild::NOT_OURS . q{ GROUP BY c.id ORDER BY n DESC, c.name});
 	my (@out, %seen);
 	for my $r (@$rows) {
 		my ($name, $mbid, $n) = @$r;

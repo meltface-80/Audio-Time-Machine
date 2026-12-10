@@ -105,28 +105,42 @@ package Slim::Music::Info;
 sub contentType { my $t = shift; ref $t ? $t->{content_type} : undef }
 $INC{'Slim/Music/Info.pm'} = __FILE__;
 
-# A song as Lyrion's streaming controller has one: the playlist's track (_track), and the track it plays (_currentTrack).
+# A song as Lyrion's streaming controller has one (Slim::Player::Song): the playlist's track (_track) and its URL's
+# handler (handler), and the track it plays (_currentTrack) and what plays it (_currentTrackHandler), when set.
 package Stubs::Song;
-sub new { my ($c, $url) = @_; bless { track => bless({ url => $url }, 'Stubs::UrlTrack') }, $c }
+sub new { my ($c, $url, $handler) = @_; bless { track => bless({ url => $url }, 'Stubs::UrlTrack'), handler => $handler }, $c }
 sub _track { $_[0]{track} }
+sub handler { $_[0]{handler} }
 sub _currentTrack { my $s = shift; $s->{current} = shift if @_; $s->{current} }
+sub _currentTrackHandler { my $s = shift; $s->{currentHandler} = shift if @_; $s->{currentHandler} }
 sub currentTrack { $_[0]{current} || $_[0]{track} }
+sub currentTrackHandler { $_[0]{currentHandler} || $_[0]{handler} }
 package Stubs::UrlTrack;
 sub url { $_[0]{url} }
 
+# Lyrion's file handler: what plays a file (Slim::Player::Protocols::File).
+package Slim::Player::Protocols::File;
+sub isRemote { 0 }
+sub canDirectStream { 0 }
+sub canSeek { 0 }
+$INC{'Slim/Player/Protocols/File.pm'} = __FILE__;
+
 # A URL played as Lyrion plays it (Slim::Player::Song::getNextSong, then StreamingController::_Stream): a handler that
-# can getNextTrack is asked for the track first, and only when it says yes is the song streamed, where a handler that
-# can overridePlayback is given it instead. 'refused: <why>', 'overridden' or 'streamed'.
+# can getNextTrack is asked for the track first, and only when it says yes is the song streamed, unless what plays it
+# (currentTrackHandler) can overridePlayback: that is given the song, whatever it answers, and Lyrion streams nothing.
+# 'refused: <why>', 'overridden' or 'streamed as <format>' (Song::open: the track's type, or formatOverride's).
 package Stubs;
 sub lyrionPlays {
 	my ($handler, $client, $url) = @_;
-	my $song = Stubs::Song->new($url);
+	my $song = Stubs::Song->new($url, $handler);
 	my ($ok, @err) = (0);
 	if ($handler->can('getNextTrack')) { $handler->getNextTrack($song, sub { $ok = 1 }, sub { @err = @_ }) }
 	else { $ok = 1 }
 	return 'refused: ' . ($err[0] // 'no answer') unless $ok;
-	return 'overridden' if $handler->can('overridePlayback') && $handler->overridePlayback($client, $song->currentTrack->url);
-	return 'streamed';
+	my $plays = $song->currentTrackHandler;
+	if ($plays->can('overridePlayback')) { $plays->overridePlayback($client, $song->currentTrack->url); return 'overridden' }
+	my $format = $plays->can('formatOverride') ? $plays->formatOverride($song) : Slim::Music::Info::contentType($song->currentTrack);
+	return 'streamed as ' . ($format // '?');
 }
 
 package Slim::Music::Import;

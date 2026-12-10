@@ -65,13 +65,10 @@ $P->can('forget')->($a);
 $answer->(6);
 is_deeply(\@got, [], 'a player forgotten: the answer dropped');
 
-# The plugin's own playlist changes.
-ok(!$P->can('ignoring')->($b), 'playlist events answered');
-$P->can('quiet')->($b);
-ok($P->can('ignoring')->($b), 'not while the plugin changes the playlist itself');
-ok(!$P->can('ignoring')->($a), '...on that player alone');
-$P->can('get')->($b)->{ignore_until} = time() - 1;
-ok(!$P->can('ignoring')->($b), '...and only for a moment');
+# What the plugin queued in a start (Player.pm's own changes): kept for that start only.
+$P->can('get')->($b)->{mine}{'id:5'} = 1;
+$P->can('begin')->($b, 'on_this_day', {});
+is_deeply($P->can('get')->($b)->{mine}, {}, 'a new start: what was queued before is no longer the plugin\'s own');
 
 # Tracks played: kept once, the last 2000.
 $P->can('begin')->($b, 'drift', {});

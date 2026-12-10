@@ -14,6 +14,10 @@ use Plugins::AudioTimeMachine::Dates;
 use Plugins::AudioTimeMachine::IndexDB;
 use Plugins::AudioTimeMachine::Normalizer;
 
+# Not the library: what Lyrion keeps of what this plugin played that isn't music of the library, its spoken bumpers (files
+# in its cache folder) and its own timemachine:// URLs. (Lyrion makes a track of any file or URL a player played.)
+our $NOT_OURS = q{t.url NOT LIKE 'timemachine:%' AND t.url NOT LIKE '%/AudioTimeMachine/bumpers/%'};
+
 # Lyrion's roles: ARTIST 1, ALBUMARTIST 5, TRACKARTIST 6 (Slim::Schema::Contributor).
 our $TRACKS_SQL = q{
 	SELECT t.id, t.album, t.url, t.title, t.tracknum, t.disc, t.secs, t.bitrate, t.lossless, t.year, t.timestamp,
@@ -24,7 +28,7 @@ our $TRACKS_SQL = q{
 	           WHERE ct.track = t.id AND ct.role IN (1, 6) ORDER BY ct.role LIMIT 1),
 	         (SELECT c.name FROM contributors c WHERE c.id = a.contributor)) AS artist
 	FROM tracks t LEFT JOIN albums a ON a.id = t.album
-	WHERE t.audio = 1 AND t.id > ? ORDER BY t.id LIMIT 2000
+	WHERE t.audio = 1 AND t.id > ? AND } . $NOT_OURS . q{ ORDER BY t.id LIMIT 2000
 };
 
 # The path of a file: URL (file:///music/a%20b.flac -> /music/a b.flac; file:///C:/x -> C:/x), undef for any other URL.
@@ -69,7 +73,7 @@ sub build {
 	$out->do('PRAGMA journal_mode = DELETE');
 	$out->do('PRAGMA synchronous = OFF');   # a temporary file until it is renamed
 	Plugins::AudioTimeMachine::IndexDB::create($out);
-	my $total = eval { $lms->selectrow_array('SELECT COUNT(*) FROM tracks WHERE audio = 1') } || 0;
+	my $total = eval { $lms->selectrow_array("SELECT COUNT(*) FROM tracks t WHERE t.audio = 1 AND $NOT_OURS") } || 0;
 	my $ins = $out->prepare(q{INSERT INTO indexed_tracks (track_id, album_id, url, norm_artist, norm_album, norm_title,
 		release_year, release_month, release_day, date_source, secs, bitrate, lossless, tracknum, disc, file_ts,
 		tag_year, tag_month, tag_day) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)});
