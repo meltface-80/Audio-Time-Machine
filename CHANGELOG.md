@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- repo.xml, for installing from Lyrion's Manage Plugins: points at v0.0.1's AudioTimeMachine.zip and its sha1.
+
 ## v0.0.1
 
 - The plugin's skeleton: Lyrion finds it as Audio Time-Machine (Lyrion 9 or later), with its icon in My Apps; tests run with `prove -lr t`, and on every push and pull request.

@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<extensions>
+  <details>
+    <title lang="EN">Audio Time-Machine</title>
+  </details>
+  <plugins>
+    <plugin name="AudioTimeMachine" version="0.0.1" minTarget="9.0.0" maxTarget="*">
+      <title lang="EN">Audio Time-Machine</title>
+      <desc lang="EN">Plays your library by date: On This Day, Time-Travel Drift, and Historical Charts &amp; Radio.</desc>
+      <category>misc</category>
+      <url>https://github.com/meltface-80/Audio-Time-Machine/releases/download/v0.0.1/AudioTimeMachine.zip</url>
+      <icon>https://raw.githubusercontent.com/meltface-80/Audio-Time-Machine/main/AudioTimeMachine/HTML/EN/plugins/AudioTimeMachine/html/images/audiotimemachine_svg.png</icon>
+      <link>https://github.com/meltface-80/Audio-Time-Machine</link>
+      <creator>MusicD Projects</creator>
+      <email></email>
+      <sha>db16021de56a88299a2b2b96ac77eb642583dd70</sha>
+    </plugin>
+  </plugins>
+</extensions>
