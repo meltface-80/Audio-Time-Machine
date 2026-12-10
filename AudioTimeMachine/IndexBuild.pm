@@ -96,9 +96,11 @@ sub build {
 		}
 		$a{progress}->(\%n, $total) if $a{progress};
 	}
-	my $ains = $out->prepare('INSERT OR REPLACE INTO album_info (album_id, mbid, artist, title) VALUES (?, ?, ?, ?)');
-	my $albums = $lms->selectall_arrayref(q{SELECT a.id, a.musicbrainz_id, c.name, a.title FROM albums a
-		LEFT JOIN contributors c ON c.id = a.contributor WHERE a.compilation IS NULL OR a.compilation = 0});
+	my $ains = $out->prepare('INSERT OR REPLACE INTO album_info (album_id, mbid, artist, title, extid) VALUES (?, ?, ?, ?, ?)');
+	# albums.extid: the service an album was added from (a Lyrion whose library has no such column: none)
+	my $sql = q{SELECT a.id, a.musicbrainz_id, c.name, a.title, %s FROM albums a
+		LEFT JOIN contributors c ON c.id = a.contributor WHERE a.compilation IS NULL OR a.compilation = 0};
+	my $albums = eval { local $lms->{PrintError} = 0; $lms->selectall_arrayref(sprintf($sql, 'a.extid')) } || $lms->selectall_arrayref(sprintf($sql, 'NULL'));
 	$ains->execute(@$_) for @$albums;
 	my $gins = $out->prepare('INSERT OR IGNORE INTO track_genres (track_id, genre_name) VALUES (?, ?)');
 	my $genres = $lms->selectall_arrayref('SELECT gt.track, g.name FROM genre_track gt JOIN genres g ON g.id = gt.genre');

@@ -2,7 +2,8 @@ package Plugins::AudioTimeMachine::Indexing;
 
 # THE DATE INDEX KEPT UP TO DATE, on Lyrion's thread: the indexer (tm_db_indexer.pl, by HelperManager.pm) is started a
 # minute after Lyrion starts when there is no index or Lyrion has scanned since it was built, ten seconds after each
-# scan ends, and when asked (audiotimemachine reindex, the index's menu or its settings).
+# scan ends, and when asked (audiotimemachine reindex, the index's menu or its settings). Once built, the albums it left
+# without a release day are asked about (DayFinder.pm).
 #   init($log)
 #   start()    the indexer started: 1, or 0 when it is already running (or can't run: the status says why)
 #   status()   the last status the indexer wrote: { status => none|running|ok|error, phase, done, total, indexed_tracks,
@@ -13,6 +14,7 @@ use warnings;
 use JSON::XS ();
 use Time::HiRes ();
 use Slim::Utils::Timers;
+use Plugins::AudioTimeMachine::DayFinder;
 use Plugins::AudioTimeMachine::HelperManager;
 use Plugins::AudioTimeMachine::Jobs;
 use Plugins::AudioTimeMachine::Nested;
@@ -40,9 +42,9 @@ sub start {
 	$log->info('audio time-machine: building the date index') if $log;
 	return Plugins::AudioTimeMachine::HelperManager::index(sub {
 		my ($s, $why) = @_;
-		return unless $log;
-		if ($why) { $log->warn("audio time-machine: the date index wasn't built: $why") }
-		else { $log->info("audio time-machine: date index built: $s->{indexed_tracks} tracks, $s->{exact_dates} with a day") }
+		if ($why) { $log->warn("audio time-machine: the date index wasn't built: $why") if $log; return }
+		$log->info("audio time-machine: date index built: $s->{indexed_tracks} tracks, $s->{exact_dates} with a day") if $log;
+		Plugins::AudioTimeMachine::DayFinder::run();   # the albums it left without a day, asked about
 	}, musicbrainz => $prefs->get('musicbrainz') ? 1 : 0, ua => Plugins::AudioTimeMachine::Jobs::ua());
 }
 

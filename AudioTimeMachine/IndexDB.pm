@@ -49,7 +49,8 @@ our @SCHEMA = (
 		album_id   INTEGER PRIMARY KEY,      -- Lyrion's albums.id
 		mbid       TEXT,                     -- its MusicBrainz release id, when the files carry one
 		artist     TEXT,                     -- what MusicBrainz is asked with
-		title      TEXT
+		title      TEXT,
+		extid      TEXT                      -- the service it was added from, e.g. qobuz:album:123 (Lyrion 9's albums.extid)
 	)},
 	q{CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)},
 	q{CREATE INDEX IF NOT EXISTS idx_otd_lookup ON indexed_tracks (release_month, release_day, release_year)},

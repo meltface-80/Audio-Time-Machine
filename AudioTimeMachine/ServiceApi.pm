@@ -9,6 +9,10 @@ package Plugins::AudioTimeMachine::ServiceApi;
 #   searchTracks($service, $client, $artist, $title, $cb)
 #                                       to [cb]: [{ url, title, artist, album, secs, date }] (date: the album's
 #                                       release date when the service gives one), or (undef, why)
+#   albumDate($service, $client, $id, $artist, $title, $cb)
+#                                       to [cb]: album [id]'s release date as the service has it ('' when none), or
+#                                       (undef, why). Qobuz's is its original release date, read from an album search
+#                                       (its album lookup drops it); the others' from the album itself
 
 use strict;
 use warnings;
@@ -127,7 +131,49 @@ sub searchTracks {
 			: _spotify($api, $artist, $title, $done);
 		1;
 	};
-	if (!$ok) { $log->warn("audio time-machine: $NAME{$service} search: $@") if $log; $done->(undef, "$NAME{$service} failed") }
+	if (!$ok && $@) { $log->warn("audio time-machine: $NAME{$service} search: $@") if $log; $done->(undef, "$NAME{$service} failed") }
+}
+
+sub _albumQobuz {
+	my ($api, $id, $q, $done) = @_;
+	return $done->(undef, 'Qobuz has no search') unless $api->can('search');
+	$api->search(sub {
+		my $r = shift;
+		return $done->(undef, 'Qobuz did not answer') unless ref $r eq 'HASH' && ref $r->{albums} eq 'HASH';
+		my ($al) = grep { ref $_ eq 'HASH' && ($_->{id} // '') eq $id } @{ $r->{albums}{items} || [] };
+		$done->($al ? _date($al->{release_date_original} || $al->{release_date_stream}) : '');
+	}, $q, 'albums', { limit => LIMIT, _dontPreCache => 1 });
+}
+
+sub albumDate {
+	my ($service, $client, $id, $artist, $title, $cb) = @_;
+	my $done = _once($service, $cb);
+	my ($api, $why) = api($service, $client);
+	return $done->(undef, $why) unless $api;
+	s/"//g for $artist, $title;
+	my $ok = eval {
+		if ($service eq 'qobuz') { _albumQobuz($api, "$id", "$artist $title", $done) }
+		elsif ($service eq 'spotify') {
+			return $done->(undef, 'Spotify cannot read albums') unless $api->can('album');
+			$api->album(sub { my $al = shift; $done->(ref $al eq 'HASH' && $al->{uri} ? _date($al->{release_date}) : (undef, 'Spotify has no such album')) },
+				{ uri => "spotify:album:$id" });
+		}
+		else {
+			my $name = $NAME{$service};
+			return $done->(undef, "$name cannot read albums") unless $api->can('album');
+			my $ask = sub {
+				$api->album(sub {
+					my $al = shift;
+					return $done->(undef, "$name has no such album") unless ref $al eq 'HASH' && $al->{id};
+					$done->(_date($service eq 'tidal' ? $al->{releaseDate} : $al->{release_date}));
+				}, $id);
+			};
+			return $ask->() unless $service eq 'tidal' && $api->can('getToken');
+			$api->getToken(sub { $_[0] ? $ask->() : $done->(undef, 'TIDAL is not signed in') });
+		}
+		1;
+	};
+	if (!$ok && $@) { $log->warn("audio time-machine: $NAME{$service} album: $@") if $log; $done->(undef, "$NAME{$service} failed") }
 }
 
 1;

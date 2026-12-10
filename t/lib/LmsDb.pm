@@ -9,7 +9,7 @@ package LmsDb;
 #         4 "Rumours (Deluxe)" by Fleetwood Mac, a 2004 reissue, no files: for MusicBrainz;
 #         5 "Mbid Album" by Delta with a MusicBrainz release id, no files;
 #         6 "Album Six" by Epsilon: d.m4a ©day 2001-03-05;
-#         7 a streaming track (qobuz://) on "Online" by Zeta, 2010.
+#         7 a streaming track (qobuz://) on "Online" by Zeta, 2010, added from Qobuz (albums.extid qobuz:album:onl1).
 
 use strict;
 use warnings;
@@ -37,6 +37,7 @@ sub make {
 		for [1, 'Album One', 1973, 1, undef], [2, 'Album Two', 1984, 2, undef], [3, 'Album Three', 1969, 3, undef],
 			[4, 'Rumours (Deluxe)', 2004, 4, undef], [5, 'Mbid Album', 1999, 5, '0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b'],
 			[6, 'Album Six', 2001, 6, undef], [7, 'Online', 2010, 7, undef];
+	$d->do(q{UPDATE albums SET extid = 'qobuz:album:onl1' WHERE id = 7});
 	my %id;
 	my @t = (   # name, url, title, album, tracknum, year, artist, genre, secs
 		['a',  fileUrl("$DATA/a.flac"),     'Song A',        1, 1, 1973, 1, 1, 200],

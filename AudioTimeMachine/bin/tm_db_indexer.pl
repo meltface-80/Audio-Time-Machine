@@ -7,6 +7,9 @@
 # (a temporary file, renamed), and at the end prints the same JSON on STDOUT.
 #   perl tm_db_indexer.pl [--inc-file F] --lms-db library.db --index-db timemachine_index.db --status-file status.json [--quiet 1]
 #                         [--musicbrainz 0|1] [--mb-max N] [--mb-secs N] [--ua "Agent/1 (url)"]
+#                         [--found-file found-days.json --ask-file ask-days.json]
+# (--found-file: the release days the plugin found on Lyrion's thread, applied (IndexDays.pm); --ask-file: written,
+#  the albums still without a day for it to ask about)
 # (--quiet 1: nothing on STDOUT, as when Lyrion starts it: its STDOUT may be Lyrion's log)
 # --inc-file names a file of paths, one a line (Lyrion's @INC, for its bundled DBI, DBD::SQLite, JSON::XS, Audio::Scan).
 
@@ -34,6 +37,7 @@ use JSON::XS ();
 use Time::HiRes ();
 use Plugins::AudioTimeMachine::IndexDB;
 use Plugins::AudioTimeMachine::IndexBuild;
+use Plugins::AudioTimeMachine::IndexDays;
 use Plugins::AudioTimeMachine::IndexEnrich;
 use Plugins::AudioTimeMachine::MusicBrainz;
 
@@ -50,6 +54,24 @@ sub status {
 	my $tmp = "$statusFile.tmp.$$";
 	if (open(my $fh, '>', $tmp)) { binmode $fh; print $fh JSON::XS->new->utf8->canonical->encode($s); close $fh; rename $tmp, $statusFile }
 	return $s;
+}
+
+sub readJson {
+	my $f = shift;
+	open(my $fh, '<:raw', $f) or return undef;
+	my $d = eval { JSON::XS->new->utf8->decode(do { local $/; <$fh> }) };
+	close $fh;
+	return $d;
+}
+
+# [data] as JSON in [file]: a temporary file renamed over it, so a reader never sees half of one.
+sub writeJson {
+	my ($f, $data) = @_;
+	my $tmp = "$f.tmp.$$";
+	open(my $fh, '>:raw', $tmp) or die "can't write $tmp: $!\n";
+	print $fh JSON::XS->new->utf8->canonical->encode($data);
+	close $fh or die "can't write $tmp: $!\n";
+	rename $tmp, $f or die "can't rename $tmp: $!\n";
 }
 
 sub stats {
@@ -93,8 +115,18 @@ my $ok = eval {
 			$dbh->disconnect;
 		}
 	}
+	my %days;
+	if ($o{'--found-file'}) {
+		my $found = readJson($o{'--found-file'}) || {};
+		$dbh = Plugins::AudioTimeMachine::IndexDB::connect($index);
+		$days{days_applied} = Plugins::AudioTimeMachine::IndexDays::apply($dbh, $found);
+		my $ask = Plugins::AudioTimeMachine::IndexDays::toAsk($dbh, $found);
+		$dbh->disconnect;
+		$days{days_to_ask} = scalar @$ask;
+		writeJson($o{'--ask-file'}, $ask) if $o{'--ask-file'};
+	}
 	$dbh = Plugins::AudioTimeMachine::IndexDB::connect($index, 1);
-	my $s = status({ status => 'ok', files_read => $built->{tagged}, album_shared => $shared, mb_cached_applied => $cached, %mb, stats($dbh), built_at => time() });
+	my $s = status({ status => 'ok', files_read => $built->{tagged}, album_shared => $shared, mb_cached_applied => $cached, %mb, %days, stats($dbh), built_at => time() });
 	$dbh->disconnect;
 	print JSON::XS->new->utf8->canonical->encode($s), "\n";
 	1;
