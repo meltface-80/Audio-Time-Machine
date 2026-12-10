@@ -60,7 +60,7 @@ sub start {
 		my $answered;
 		my $fail = sub {
 			my $why = shift;
-			$log->info("audio time-machine: $mode on " . $client->name . ": $why") if $log;
+			$log->warn("audio time-machine: $mode on " . $client->name . ": $why") if $log;
 			Plugins::AudioTimeMachine::PlayerState::stop($client);
 			_show($client, ucfirst $why);
 			$cb->(undef, $why) if $cb && !$answered++;

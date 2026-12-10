@@ -31,7 +31,7 @@ use warnings 'redefine';
 my $answer = sub { my ($n, @items) = @_; my $q = $asked[$n]; $q->{cb}->({ status => 'ok', client_id => $q->{id}, epoch_id => $q->{job}{epoch_id}, target_date => $q->{job}{target_date}, items => \@items, found => scalar @items }) };
 my $requests = sub { my @r = map { join(' ', @{ $_->{words} }) . ' <' . ($_->{source} // '') . '>' } @{ $c->{requests} || [] }; $c->{requests} = []; \@r };
 
-Plugins::AudioTimeMachine::Player::init();
+Plugins::AudioTimeMachine::Player::init(Slim::Utils::Log::logger('plugin.audiotimemachine'));
 Plugins::AudioTimeMachine::Commands::init();
 
 # Jobs from the settings.
@@ -90,6 +90,7 @@ is($S->()->{mode}, '', 'the playlist replaced by someone else: the mode ends');
 Plugins::AudioTimeMachine::Player::start($c, 'on_this_day', { date => '2026-06-30' });
 $asked[-1]{cb}->({ status => 'ok', client_id => 'aa:aa', epoch_id => $asked[-1]{job}{epoch_id}, items => [], note => 'nothing in the library was released on June 30' });
 is_deeply($c->{shown}[-1]{line}, ['PLUGIN_AUDIOTIMEMACHINE', 'Nothing in the library was released on June 30'], 'nothing found: said on the player');
+ok((grep { $_->[0] eq 'warn' && $_->[1] =~ /on_this_day on .*: nothing in the library was released on June 30/ } @Stubs::LOG), '...and in the server log, as it logs by default');
 is($S->()->{mode}, '', '...and the mode not begun');
 is_deeply($requests->(), [], '...the playlist untouched');
 
