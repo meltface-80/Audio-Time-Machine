@@ -86,9 +86,9 @@ sub entry {
 	return { kind => 'bumper' } if $u =~ m{/AudioTimeMachine/bumpers/};
 	if ($u =~ m{^timemachine://track/(\d+)\?dsp=(\w+)$}) {
 		my ($id, $dsp) = ($1, $2);
-		$urlOf{$id} //= do { my $r = $L->rpc(undef, 'songinfo', 0, 100, "track_id:$id", 'tags:u'); my ($h) = grep { $_->{url} } @{ ($r && $r->{songinfo_loop}) || [] }; $h ? $h->{url} : '' };
+		$urlOf{$id} ||= do { my $r = $L->rpc(undef, 'songinfo', 0, 100, "track_id:$id", 'tags:u'); my ($h) = grep { $_->{url} } @{ ($r && $r->{songinfo_loop}) || [] }; $h ? $h->{url} : undef };
 		my $e = entry($urlOf{$id});
-		return { %$e, kind => 'era', dsp => $dsp };
+		return { %$e, kind => 'era', dsp => $dsp, id => $id };
 	}
 	return { kind => 'other', url => $u };
 }
@@ -197,7 +197,7 @@ $now = playing('On This Day with the AM sound', 'on_this_day', 1);
 my @era = grep { $_->{kind} eq 'era' } @{ ($now || {})->{entries} || [] };
 # (Lyrion lists the track playing by the file it is playing: one may show as the library's)
 ok(@era && grep({ $_->{kind} eq 'lib' } @{ $now->{entries} }) <= 1, 'with an era sound, its tracks are queued as era-sound tracks') or diag(explain($now));
-ok(@era && !grep({ my $f = $_->{file}; !grep { $_ eq $f } @OTD } @era), 'and they are the day\'s tracks');
+ok(@era && !grep({ my $f = $_->{file} // ''; !grep { $_ eq $f } @OTD } @era), 'and they are the day\'s tracks') or diag(explain(\@era));
 # past the spoken bumper: an era-sound track itself playing, a second into it (Lyrion lists it by its file)
 ok($L->waitFor(30, 'an era-sound track playing', sub {
 	my $n = now() or return 0;

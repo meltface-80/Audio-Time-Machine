@@ -34,7 +34,8 @@ sub new {
 	my $self = bless { src => $o{src}, port => $o{port} || 9123, base => $base,
 		map { ($_ => catdir($base, $_)) } qw(prefs cache logs music charts) }, $class;
 	make_path($self->{$_}) for qw(prefs cache logs music charts);
-	$self->{http} = HTTP::Tiny->new(timeout => 30, agent => 'AudioTimeMachine-ci/0');
+	# a connection a request: HTTP::Tiny sends a POST once only, even on a kept connection Lyrion has closed
+	$self->{http} = HTTP::Tiny->new(timeout => 30, agent => 'AudioTimeMachine-ci/0', keep_alive => 0);
 	return $self;
 }
 
@@ -128,9 +129,10 @@ sub rpc {
 	my $res = $self->{http}->post("http://127.0.0.1:$self->{port}/jsonrpc.js", {
 		headers => { 'Content-Type' => 'application/json' },
 		content => $json->encode({ id => 1, method => 'slim.request', params => [ $player // '', \@cmd ] }) });
-	return undef unless $res->{success};
-	my $d = eval { $json->decode($res->{content}) };
-	return ref $d eq 'HASH' && ref $d->{result} eq 'HASH' ? $d->{result} : undef;
+	my $d = $res->{success} ? eval { $json->decode($res->{content}) } : undef;
+	return $d->{result} if ref $d eq 'HASH' && ref $d->{result} eq 'HASH';
+	print STDERR "# rpc @cmd: $res->{status} $res->{reason}" . ($res->{status} == 599 ? ": $res->{content}" : "\n");
+	return undef;
 }
 
 sub waitFor {
