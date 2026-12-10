@@ -5,6 +5,7 @@ package Plugins::AudioTimeMachine::PlayerState;
 # stops a second helper for the same player. The plugin's own playlist changes are made while the player is "quiet",
 # so its own playlist hooks never answer them. Drift's clock moves only while the player plays.
 #   get($client)                    the player's state (made on first use)
+#   ids()                           the players with a state
 #   begin($client, $mode, \%params) a new start: epoch_id bumped, a helper still choosing for the player stopped, the
 #                                   tracks played and the drift clock started afresh. The new epoch_id
 #   stop($client)                   the player no longer plays a mode of this plugin (epoch_id bumped)
@@ -40,6 +41,8 @@ sub get {
 		drift_elapsed_secs => 0, last_tick => undef };
 }
 
+sub ids { sort keys %STATE }
+
 sub forget { delete $STATE{ ref $_[0] ? $_[0]->id : $_[0] } }
 
 sub begin {
@@ -47,7 +50,7 @@ sub begin {
 	my $s = get($client);
 	Plugins::AudioTimeMachine::HelperManager::cancel("resolve:$s->{id}");
 	%$s = (%$s, mode => $mode, params => { %{ $params || {} } }, epoch_id => ++$epochs, is_resolving => 0,
-		played => [], seen => {}, drift_elapsed_secs => 0, last_tick => undef);
+		played => [], seen => {}, drift_elapsed_secs => 0, last_tick => undef, texts => {}, labels => {}, target_date => undef);
 	return $s->{epoch_id};
 }
 

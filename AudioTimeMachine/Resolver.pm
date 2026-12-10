@@ -5,7 +5,7 @@ package Plugins::AudioTimeMachine::Resolver;
 #   run($job, $http)   { status => 'ok', epoch_id, client_id, mode, target_date, items => [...], found, missing, note,
 #                        label } or { status => 'error', error }
 #   items: { type => 'track', track_id, date, label } and { type => 'interstitial', text, file } (file: a spoken
-#   bumper's WAV, when a speech program is there)
+#   bumper's FLAC or WAV, when a speech program is there)
 # Modes: on_this_day, drift (source library, charts or hybrid), station, chart (chart files, else Wikipedia's
 # number ones for the region).
 

@@ -2,9 +2,10 @@ package Plugins::AudioTimeMachine::Bumpers;
 
 # SPOKEN BUMPERS BETWEEN YEARS ("December 10, 1973...", spec v2 §1.1). Runs only in the helper programs, off Lyrion's
 # thread. A bumper is spoken by a text-to-speech program on the server, if one is there (espeak-ng or espeak, or piper
-# with a voice model), its loudness evened out with SoX when SoX is there, and kept in the cache folder so the same
-# words are made once. With no speech program, a bumper is only its words, which the plugin shows on screen instead.
-#   say($text, $tts, $dir)   the path of a WAV of [text], or undef (no speech program, or it failed)
+# with a voice model), and kept in the cache folder so the same words are made once. With SoX (Lyrion has its own) its
+# loudness is evened out and it is written as FLAC tagged with its words, so Lyrion lists it by them; without, it stays
+# the speech program's WAV. With no speech program, a bumper is only its words, which the plugin shows on screen.
+#   say($text, $tts, $dir)   the path of a FLAC or WAV of [text], or undef (no speech program, or it failed)
 #                            [tts] is { engine => 'espeak-ng'|'espeak'|'piper', path, voice, model, sox }
 #   dateText($ymd)           "December 10, 1973" (a year alone: "1973"; a month: "March 1965")
 #   insert($items, $job, $groupOf, $textOf)   [items] with { type => 'interstitial', text } put before an item whose
@@ -64,8 +65,7 @@ sub say {
 	return undef unless defined $text && length $text && $tts && $tts->{path} && -x $tts->{path};
 	mkdir $dir unless -d $dir;
 	my $key = Digest::MD5::md5_hex(join "\t", $tts->{engine} // '', $tts->{voice} // '', $tts->{model} // '', $text);
-	my $out = catfile($dir, "$key.wav");
-	return $out if -s $out;
+	for my $ext ('flac', 'wav') { my $f = catfile($dir, "$key.$ext"); return $f if -s $f }
 	my $raw = catfile($dir, "$key.raw.$$.wav");
 	my $ok;
 	if (($tts->{engine} // '') eq 'piper') {
@@ -78,12 +78,17 @@ sub say {
 		$ok = _run(undef, $tts->{path}, '-v', $tts->{voice} || 'en-gb', '-s', 150, '-w', $raw, $text);
 	}
 	unless ($ok && -s $raw) { unlink $raw; return undef }
-	# even loudness, the rate and channels music plays at, a breath either side
+	# even loudness, the rate and channels music plays at, a breath either side; its words as its title
+	my $ext = 'wav';
 	if ($tts->{sox} && -x $tts->{sox}) {
-		my $tmp = catfile($dir, "$key.$$.wav");
-		if (_run(undef, $tts->{sox}, $raw, '-r', 44100, '-c', 2, '-b', 16, $tmp, 'norm', -3, 'pad', 0.3, 0.6) && -s $tmp) { unlink $raw; $raw = $tmp }
+		my $tmp = catfile($dir, "$key.$$.flac");
+		my $title = "TITLE=$text";
+		utf8::encode($title) if utf8::is_utf8($title);
+		if (_run(undef, $tts->{sox}, $raw, '-r', 44100, '-c', 2, '-b', 16, '--comment', '', '--add-comment', $title,
+				'--add-comment', 'ARTIST=Audio Time-Machine', $tmp, 'norm', -3, 'pad', 0.3, 0.6) && -s $tmp) { unlink $raw; $raw = $tmp; $ext = 'flac' }
 		else { unlink $tmp }
 	}
+	my $out = catfile($dir, "$key.$ext");
 	rename $raw, $out or return undef;
 	return $out;
 }

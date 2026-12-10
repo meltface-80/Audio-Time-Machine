@@ -1,0 +1,59 @@
+package Plugins::AudioTimeMachine::Indexing;
+
+# THE DATE INDEX KEPT UP TO DATE, on Lyrion's thread: the indexer (tm_db_indexer.pl, by HelperManager.pm) is started a
+# minute after Lyrion starts when there is no index or Lyrion has scanned since it was built, ten seconds after each
+# scan ends, and when asked (audiotimemachine reindex, the index's menu or its settings).
+#   init($log)
+#   start()    the indexer started: 1, or 0 when it is already running (or can't run: the status says why)
+#   status()   the last status the indexer wrote: { status => none|running|ok|error, phase, done, total, indexed_tracks,
+#              exact_dates, month_dates, exact_pct, error, built_at }
+
+use strict;
+use warnings;
+use JSON::XS ();
+use Time::HiRes ();
+use Slim::Utils::Timers;
+use Plugins::AudioTimeMachine::HelperManager;
+use Plugins::AudioTimeMachine::Jobs;
+use Plugins::AudioTimeMachine::Nested;
+
+my $log;
+
+sub init {
+	$log = shift;
+	Slim::Control::Request::subscribe(\&_scanned, [['rescan'], ['done']]);
+	my $index = Plugins::AudioTimeMachine::HelperManager::indexFile();
+	my $scan = eval { Slim::Music::Import->lastScanTime } || 0;
+	Slim::Utils::Timers::setTimer(undef, Time::HiRes::time() + 60, \&_soon) if !-s $index || (stat $index)[9] < $scan;
+}
+
+sub _scanned {
+	Slim::Utils::Timers::killTimers(undef, \&_soon);
+	Slim::Utils::Timers::setTimer(undef, Time::HiRes::time() + 10, \&_soon);
+}
+
+sub _soon { return if Plugins::AudioTimeMachine::Nested::later(\&_soon); start() }
+
+sub start {
+	return 0 if Plugins::AudioTimeMachine::HelperManager::running('index');
+	my $prefs = Plugins::AudioTimeMachine::Jobs::prefs();
+	$log->info('audio time-machine: building the date index') if $log;
+	return Plugins::AudioTimeMachine::HelperManager::index(sub {
+		my ($s, $why) = @_;
+		return unless $log;
+		if ($why) { $log->warn("audio time-machine: the date index wasn't built: $why") }
+		else { $log->info("audio time-machine: date index built: $s->{indexed_tracks} tracks, $s->{exact_dates} with a day") }
+	}, musicbrainz => $prefs->get('musicbrainz') ? 1 : 0, ua => Plugins::AudioTimeMachine::Jobs::ua());
+}
+
+sub status {
+	my $f = Plugins::AudioTimeMachine::HelperManager::statusFile();
+	my $s;
+	if (open(my $fh, '<:raw', $f)) { $s = eval { JSON::XS->new->utf8->decode(do { local $/; <$fh> }) }; close $fh }
+	$s = { status => 'none' } unless ref $s eq 'HASH';
+	# a status left "running" by an indexer that is no longer running (Lyrion restarted while it ran)
+	@$s{qw(status error)} = ('error', 'it stopped before it finished') if $s->{status} eq 'running' && !Plugins::AudioTimeMachine::HelperManager::running('index');
+	return $s;
+}
+
+1;
