@@ -49,7 +49,9 @@ playing. When three or fewer tracks are left, Drift adds more. Replacing the pla
 
 The plugin reads each track's release date from its file's tags. When a tag gives an original release date, that date
 is used, so a reissue counts by when the music first came out. Tracks without a day keep the year Lyrion already has.
-For albums that still have no day, MusicBrainz is asked at most once a second. You can turn this off.
+For albums that still have no day, MusicBrainz is asked at most once a second. You can turn this off. Then the
+Music & Artist Information plugin is asked, when it is installed (also MusicBrainz, so only when that is on), and for an
+album added to the library from Qobuz, TIDAL, Deezer or Spotify, that service, which keeps a day Lyrion doesn't.
 
 ## Charts
 
@@ -83,10 +85,10 @@ yet been heard on a real server. Files SoX can't read, such as AAC, play as they
 ## What it sends where
 
 - **MusicBrainz** receives artist and album names, or an album's MusicBrainz release id, for albums whose release day
-  is missing.
+  is missing; through Music & Artist Information too, when it is installed.
 - **Wikipedia** receives requests for its lists of number ones.
-- **Your streaming services** receive searches (artist and title) for songs your library hasn't, through their own
-  Lyrion plugins.
+- **Your streaming services** receive searches (artist and title) for songs your library hasn't, and lookups of the
+  albums you added from them, through their own Lyrion plugins.
 
 Nothing touches your music files or Lyrion's database; the plugin only reads them. The library is read, and tracks
 are chosen, by helper programs off Lyrion's own thread, so playback never waits on them.

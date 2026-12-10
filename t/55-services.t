@@ -37,6 +37,7 @@ our @ISA = ('Stubs::Svc');
 our $TOKEN = 'tok';
 sub getToken { my ($s, $cb) = @_; main::later($cb, $TOKEN) }
 sub search { my ($s, $cb, $args) = @_; push @{ $SEARCHED{tidal} }, $args; main::later($cb, $RESULT{tidal}) }
+sub album { my ($s, $cb, $id) = @_; main::later($cb, $id eq '7' ? { id => 7, releaseDate => '1973-03-01' } : { error => 'no' }) }
 package Plugins::Deezer::Plugin;
 sub getAPIHandler { Stubs::DeezerApi->new('deezer') }
 package Plugins::Deezer::API;
@@ -44,11 +45,13 @@ sub getFormat { 'mp3' }
 package Stubs::DeezerApi;
 our @ISA = ('Stubs::Svc');
 sub search { my ($s, $cb, $args) = @_; push @{ $SEARCHED{deezer} }, $args; main::later($cb, $RESULT{deezer}) }
+sub album { my ($s, $cb, $id) = @_; main::later($cb, { id => $id, release_date => '1977-01-23' }) }
 package Plugins::Spotty::Plugin;
 sub getAPIHandler { my ($class, $client) = @_; $HANDLER_ARGS{spotify} = [@_]; Stubs::SpottyApi->new('spotify') }
 package Stubs::SpottyApi;
 our @ISA = ('Stubs::Svc');
 sub search { my ($s, $cb, $args) = @_; push @{ $SEARCHED{spotify} }, $args; main::later($cb, $RESULT{spotify}) }
+sub album { my ($s, $cb, $args) = @_; main::later($cb, { uri => $args->{uri}, release_date => $args->{uri} eq 'spotify:album:y' ? '1971' : '1971-02-01' }) }
 package main;
 
 my $dir = tempdir(CLEANUP => 1);
@@ -150,6 +153,20 @@ $enable->('Plugins::TIDAL::Plugin');
 @got = $find->({ artist => 'ABBA', title => 'Waterloo' });
 is_deeply([ $got[0], $got[1], $SEARCHED{tidal} ], [undef, 'TIDAL is not signed in', undef], 'TIDAL signed out: said, not taken for "no songs"');
 $Stubs::TidalApi::TOKEN = 'tok';
+
+# An album's release date, as each service has it.
+my $date = sub { my @a = @_; my @r; Plugins::AudioTimeMachine::ServiceApi::albumDate($a[0], $c, @a[1 .. 3], sub { @r = @_ }); Stubs::runTimers(); \@r };
+$enable->(keys %on);
+$RESULT{qobuz} = { albums => { items => [ { id => 'x1', release_date_original => '2011-01-01' }, { id => 'x2', release_date_original => '1973-03-01', release_date_stream => '2011-05-05' } ] } };
+is_deeply($date->('qobuz', 'x2', 'Pink "Floyd', 'Dark Side'), ['1973-03-01'], 'Qobuz: the album\'s original release, found by its id in an album search');
+is_deeply($SEARCHED{qobuz}[-1], ['Pink Floyd Dark Side', 'albums', { limit => 10, _dontPreCache => 1 }], '...its raw answer');
+is_deeply($date->('qobuz', 'x9', 'A', 'B'), [''], '...none when it isn\'t among them');
+is_deeply($date->('tidal', '7', 'A', 'B'), ['1973-03-01'], 'TIDAL: the album\'s');
+is_deeply($date->('tidal', '8', 'A', 'B'), [undef, 'TIDAL has no such album'], '...and one it hasn\'t');
+is_deeply($date->('deezer', '5', 'A', 'B'), ['1977-01-23'], 'Deezer');
+is_deeply($date->('spotify', 'z', 'A', 'B'), ['1971-02-01'], 'Spotify');
+is_deeply($date->('spotify', 'y', 'A', 'B'), ['1971'], '...a year only, as it has it');
+$reset->();
 
 # The resolver: a chart's songs the library hasn't, asked for when a service can be.
 my %fromChart = (entries => [ { date => '1974-04-06', artist => 'ABBA', title => 'Waterloo', position => 1 } ], source => 'wikipedia');

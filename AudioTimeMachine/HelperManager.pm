@@ -15,7 +15,7 @@ package Plugins::AudioTimeMachine::HelperManager;
 #   resolve($id, $job, $cb)   tm_resolver.pl for player [id]: [cb]->($manifest, $why)
 #   index($cb, %o)        tm_db_indexer.pl (o: musicbrainz, mb_max, mb_secs, ua): [cb]->($status, $why)
 #   canRun()              1 when Lyrion's perl can start them here
-#   cacheDir(), indexFile(), statusFile(), lmsDb()
+#   cacheDir(), indexFile(), statusFile(), foundFile(), askFile(), lmsDb()
 
 use strict;
 use warnings;
@@ -46,6 +46,8 @@ sub cacheDir {
 }
 sub indexFile  { catfile(cacheDir(), 'timemachine_index.db') }
 sub statusFile { catfile(cacheDir(), 'index-status.json') }
+sub foundFile  { catfile(cacheDir(), 'found-days.json') }   # release days found on Lyrion's thread (DayFinder.pm)
+sub askFile    { catfile(cacheDir(), 'ask-days.json') }     # the albums the indexer left without one
 
 # Lyrion's library.db, when its library is SQLite (the only one the helpers read).
 sub lmsDb {
@@ -174,6 +176,7 @@ sub index {
 	push @args, '--mb-max', $o{mb_max} if $o{mb_max};
 	push @args, '--mb-secs', $o{mb_secs} if $o{mb_secs};
 	push @args, '--ua', $o{ua} if $o{ua};
+	push @args, '--found-file', foundFile(), '--ask-file', askFile();
 	# no limit in all (a big library's files take long); stopped when the status file goes 15 minutes unchanged
 	return run({ name => 'index', script => 'tm_db_indexer.pl', args => \@args, out => $status, watch => $status, stall => 900, cb => $done });
 }
