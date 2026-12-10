@@ -17,3 +17,9 @@
 - Playing: a start loads what the resolver chose. Library tracks are queued by id in order, a spoken bumper as its own file (FLAC titled with its words when SoX is there), and a bumper with no voice is shown on the player's screen as the next track starts. Replacing the playlist yourself ends the mode. Drift adds the next few tracks, for the date it has reached, when three or fewer are left.
 - Commands, for Lyrion's CLI and JSON-RPC: `audiotimemachine otd_play [date:] [unit:]`, `drift_play [start_date:] [rate:week|month|year]`, `start [date:] [region:UK|US]` (a chart), `random [decade:]`, `station station:pirate_60s|radio_70s|fm_80s|radio_90s|radio_00s`, `stop`, `status` and `reindex`.
 - The date index is built a minute after Lyrion starts when there is none or Lyrion has scanned since, ten seconds after each scan, and on `reindex`.
+- My Apps > Audio Time-Machine:
+  - On This Day and Time-Travel Drift each open with a play item, Pin to Home and their quick settings (tracks or albums, the genres left out, the year span, bumpers; Drift's start date, speed, source and genres).
+  - Historical Radio & Charts: the five era stations, UK and US number ones on this day, a random day of a decade, the chart for a typed date, and the chart region.
+  - Library Date Index: how many tracks have a release day, and building it again.
+- One-tap shortcuts (`timemachine://otd`, `drift`, `station/…`, `chart/…`, `random/…`) play their mode when played, so they can be favourites and pinned to Material's Home. Pin to Home (`audiotimemachine otd_pin` / `drift_pin`) adds On This Day or Drift to your Favourites and to the Home menu of SqueezePlay controllers, and is kept across restarts.
+- A settings page (Settings > Plugins > Audio Time-Machine) for all of these, plus MusicBrainz, Wikipedia (credited, with its CC BY-SA licence), the folder of your chart files, the speech program, and building the date index again.

@@ -225,6 +225,30 @@ sub findbin { $BIN{ $_[0] } }
 sub fileURLFromPath { my $p = shift; $p =~ s{ }{%20}g; "file://$p" }
 $INC{'Slim/Utils/Misc.pm'} = __FILE__;
 
+package Slim::Player::ProtocolHandlers;
+our %HANDLERS;
+sub registerHandler { my (undef, $scheme, $class) = @_; $HANDLERS{$scheme} = $class }
+$INC{'Slim/Player/ProtocolHandlers.pm'} = __FILE__;
+
+# Lyrion's favourites, one list for all players: [ { url, title, type, icon } ].
+package Slim::Utils::Favorites;
+our (@FAVS, $ENABLED);
+$ENABLED = 1;
+sub enabled { $ENABLED }
+sub new { bless {}, 'Slim::Utils::Favorites' }
+sub hasUrl { my (undef, $url) = @_; (grep { $_->{url} eq $url } @FAVS) ? 1 : 0 }
+sub add { my (undef, $url, $title, $type, $parser, $hotkey, $icon) = @_; push @FAVS, { url => $url, title => $title, type => $type, icon => $icon } unless hasUrl(undef, $url); 1 }
+sub deleteUrl { my (undef, $url) = @_; @FAVS = grep { $_->{url} ne $url } @FAVS }
+$INC{'Slim/Utils/Favorites.pm'} = __FILE__;
+
+# Jive's menus: the items registered, by id; how often all players were told.
+package Slim::Control::Jive;
+our (%MENUS, $REFRESHED);
+sub registerPluginMenu { my ($items) = @_; $MENUS{ $_->{id} } = $_ for @$items }
+sub refreshPluginMenus { $REFRESHED++ }
+sub deleteMenuItem { delete $MENUS{ $_[0] } }
+$INC{'Slim/Control/Jive.pm'} = __FILE__;
+
 package Slim::Networking::SimpleAsyncHTTP;
 sub new { my ($c, $ok, $err, $opt) = @_; bless { ok => $ok, err => $err }, $c }
 sub get {

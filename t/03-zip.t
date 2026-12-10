@@ -21,4 +21,8 @@ chomp @list;
 my %in = map { ($_ => 1) } @list;
 ok($in{$_}, "it holds $_") for qw(AudioTimeMachine/install.xml AudioTimeMachine/Plugin.pm AudioTimeMachine/Nested.pm AudioTimeMachine/strings.txt AudioTimeMachine/LICENSE);
 ok(!(grep { !m{^AudioTimeMachine/} } @list), 'everything inside AudioTimeMachine/');
+require File::Find;
+my @files;
+File::Find::find({ no_chdir => 1, wanted => sub { push @files, $File::Find::name =~ s{^\Q$FindBin::Bin/../\E}{}r if -f } }, "$FindBin::Bin/../AudioTimeMachine");
+is_deeply([ grep { !$in{$_} } sort @files ], [], 'every file of the plugin folder (its helpers, its settings page)');
 done_testing;

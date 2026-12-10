@@ -7,6 +7,8 @@ package Plugins::AudioTimeMachine::Commands;
 #   audiotimemachine start [date:YYYY-MM-DD] [region:UK|US]                the chart for a date
 #   audiotimemachine random [decade:1960s] [region:UK|US]                  the chart for a random day of a decade
 #   audiotimemachine station station:pirate_60s|radio_70s|fm_80s|radio_90s|radio_00s [date:YYYY-MM-DD]
+#   audiotimemachine otd_pin | drift_pin                                    pinned to Home (a favourite, and the Home
+#                                                                          menu of controllers), or unpinned: pinned 0|1
 #   audiotimemachine stop                                                  the player leaves its mode
 #   audiotimemachine status                                                the player's mode, date, Drift's rate and
 #                                                                          date, tracks queued; the date index's state
@@ -17,6 +19,7 @@ use warnings;
 use Plugins::AudioTimeMachine::Dates;
 use Plugins::AudioTimeMachine::Indexing;
 use Plugins::AudioTimeMachine::Pick;
+use Plugins::AudioTimeMachine::Pins;
 use Plugins::AudioTimeMachine::Player;
 use Plugins::AudioTimeMachine::PlayerState;
 
@@ -83,6 +86,10 @@ sub cli {
 		$p{station} = $st;
 		$p{date} = _date($r->getParam('date')) if defined $r->getParam('date');
 		return _play($r, $client, 'station', \%p);
+	}
+	if ($cmd eq 'otd_pin' || $cmd eq 'drift_pin') {
+		$r->addResult(pinned => Plugins::AudioTimeMachine::Pins::toggle($client, $cmd eq 'otd_pin' ? 'otd' : 'drift') ? 1 : 0);
+		return $r->setStatusDone;
 	}
 	if ($cmd eq 'stop') { Plugins::AudioTimeMachine::Player::stop($client); return $r->setStatusDone }
 	if ($cmd eq 'reindex') { $r->addResult(started => Plugins::AudioTimeMachine::Indexing::start() ? 1 : 0); return $r->setStatusDone }

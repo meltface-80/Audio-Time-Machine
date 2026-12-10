@@ -3,3 +3,120 @@ PLUGIN_AUDIOTIMEMACHINE
 
 PLUGIN_AUDIOTIMEMACHINE_DESC
 	EN	Plays your library by date: On This Day, Time-Travel Drift, and Historical Charts & Radio.
+
+PLUGIN_AUDIOTIMEMACHINE_OTD
+	EN	On This Day
+
+PLUGIN_AUDIOTIMEMACHINE_OTD_DESC
+	EN	Music from your library released on today's month and day in past years: as tracks or whole albums, shuffled or oldest first, from all years or a span of them, and how much is queued.
+
+PLUGIN_AUDIOTIMEMACHINE_SHUFFLED
+	EN	Shuffled
+
+PLUGIN_AUDIOTIMEMACHINE_OLDEST_FIRST
+	EN	Oldest first
+
+PLUGIN_AUDIOTIMEMACHINE_AT_MOST
+	EN	At most
+
+PLUGIN_AUDIOTIMEMACHINE_TRACKS_OR
+	EN	tracks, or
+
+PLUGIN_AUDIOTIMEMACHINE_ALBUMS
+	EN	albums
+
+PLUGIN_AUDIOTIMEMACHINE_TRACKS
+	EN	tracks apart at least
+
+PLUGIN_AUDIOTIMEMACHINE_GENRES
+	EN	Excluded Genres
+
+PLUGIN_AUDIOTIMEMACHINE_GENRES_DESC
+	EN	Genres never played by On This Day, the stations and the charts (and by Time-Travel Drift unless it has its own).
+
+PLUGIN_AUDIOTIMEMACHINE_NO_GENRES
+	EN	Lyrion has no genres yet.
+
+PLUGIN_AUDIOTIMEMACHINE_DRIFT
+	EN	Time-Travel Drift
+
+PLUGIN_AUDIOTIMEMACHINE_DRIFT_DESC
+	EN	Starts at a date and moves forward as you listen: a week, a month or a year of dates for each hour played. It plays your library's releases from around the date it has reached, the charts' number ones up to it, or both.
+
+PLUGIN_AUDIOTIMEMACHINE_START_DATE
+	EN	Start date (YYYY-MM-DD)
+
+PLUGIN_AUDIOTIMEMACHINE_WINDOW
+	EN	Look for releases this many days either side of the date first:
+
+PLUGIN_AUDIOTIMEMACHINE_DRIFT_OWN_GENRES
+	EN	Drift leaves out its own genres (ticked below), not On This Day's
+
+PLUGIN_AUDIOTIMEMACHINE_BUMPERS
+	EN	Spoken Bumpers
+
+PLUGIN_AUDIOTIMEMACHINE_BUMPERS_DESC
+	EN	A spoken date ("December 10, 1973...") before the music moves to another year. Spoken by espeak-ng, espeak or piper if the server has one; without one, the date is shown on the player's screen.
+
+PLUGIN_AUDIOTIMEMACHINE_BUMPERS_ON
+	EN	Bumpers between years, at least this many tracks apart:
+
+PLUGIN_AUDIOTIMEMACHINE_TTS
+	EN	Speech program:
+
+PLUGIN_AUDIOTIMEMACHINE_PIPER_MODEL
+	EN	piper voice model (.onnx):
+
+PLUGIN_AUDIOTIMEMACHINE_TTS_FOUND
+	EN	Speaking with:
+
+PLUGIN_AUDIOTIMEMACHINE_TTS_NONE
+	EN	No speech program found: bumpers are shown on screen.
+
+PLUGIN_AUDIOTIMEMACHINE_CHARTS
+	EN	Historical Charts
+
+PLUGIN_AUDIOTIMEMACHINE_CHARTS_DESC
+	EN	The chart played for a date, and how many of its songs: a week's chart from your own chart files when there is one, otherwise the UK or US number ones up to the date.
+
+PLUGIN_AUDIOTIMEMACHINE_CHART_COUNT
+	EN	number ones played:
+
+PLUGIN_AUDIOTIMEMACHINE_WIKI
+	EN	Fetch the number ones from Wikipedia
+
+PLUGIN_AUDIOTIMEMACHINE_WIKI_CREDIT
+	EN	The UK and US number ones are read from Wikipedia's lists of number-one singles, by their contributors, under
+
+PLUGIN_AUDIOTIMEMACHINE_CHARTS_DIR
+	EN	Folder of your chart files:
+
+PLUGIN_AUDIOTIMEMACHINE_NO_SUCH_FOLDER
+	EN	There is no such folder.
+
+PLUGIN_AUDIOTIMEMACHINE_CSV_DESC
+	EN	CSV files with the columns date, region, position, artist, title (a row for each song of each week's chart, dates as YYYY-MM-DD). They are read again when they change.
+
+PLUGIN_AUDIOTIMEMACHINE_INDEX
+	EN	Library Date Index
+
+PLUGIN_AUDIOTIMEMACHINE_INDEX_DESC
+	EN	The release day of every track, read from your files' tags and shared across their album; MusicBrainz is asked about albums still without one (once a second, and never twice about the same album). It is built again after every scan.
+
+PLUGIN_AUDIOTIMEMACHINE_INDEX_TRACKS
+	EN	tracks; with a release day:
+
+PLUGIN_AUDIOTIMEMACHINE_INDEX_RUNNING
+	EN	Being built...
+
+PLUGIN_AUDIOTIMEMACHINE_INDEX_ERROR
+	EN	Not built:
+
+PLUGIN_AUDIOTIMEMACHINE_INDEX_NONE
+	EN	Not built yet.
+
+PLUGIN_AUDIOTIMEMACHINE_MUSICBRAINZ
+	EN	Ask MusicBrainz for release days the files don't have
+
+PLUGIN_AUDIOTIMEMACHINE_REINDEX
+	EN	Build the index again when I save

@@ -12,6 +12,9 @@ use Plugins::AudioTimeMachine::Commands;
 use Plugins::AudioTimeMachine::HelperManager;
 use Plugins::AudioTimeMachine::Indexing;
 use Plugins::AudioTimeMachine::Jobs;
+use Plugins::AudioTimeMachine::Menu;
+use Plugins::AudioTimeMachine::Pins;
+use Plugins::AudioTimeMachine::ProtocolHandler;
 use Plugins::AudioTimeMachine::Player;
 
 use constant VERSION => '0.0.1';
@@ -31,13 +34,14 @@ sub initPlugin {
 	Plugins::AudioTimeMachine::Player::init($log);
 	Plugins::AudioTimeMachine::Commands::init();
 	Plugins::AudioTimeMachine::Indexing::init($log);
-	$class->SUPER::initPlugin(tag => 'audiotimemachine', feed => \&_feed, is_app => 1, menu => 'radios', weight => 10);
+	Slim::Player::ProtocolHandlers->registerHandler(timemachine => 'Plugins::AudioTimeMachine::ProtocolHandler');
+	Plugins::AudioTimeMachine::Pins::init();
+	if (main::WEBUI) { require Plugins::AudioTimeMachine::Settings; Plugins::AudioTimeMachine::Settings->new }
+	$class->SUPER::initPlugin(tag => 'audiotimemachine', feed => \&Plugins::AudioTimeMachine::Menu::feed, is_app => 1, menu => 'radios', weight => 10);
 }
 
 # Lyrion stopping: no helper left running.
 sub shutdownPlugin { Plugins::AudioTimeMachine::HelperManager::cancelAll() }
-
-sub _feed { my ($client, $cb) = @_; $cb->({ items => [] }) }
 
 sub getDisplayName { 'PLUGIN_AUDIOTIMEMACHINE' }
 sub playerMenu { undef }   # an app of My Apps only, never a player's own menu
