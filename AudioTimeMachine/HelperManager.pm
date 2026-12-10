@@ -11,6 +11,7 @@ package Plugins::AudioTimeMachine::HelperManager;
 #                         [cb] told why on a timer)
 #   cancel($name)         the program of that name stopped; its [cb] is never called. 1 when one was running
 #   running($name)        1 while it runs
+#   cancelAll()           every program stopped (Lyrion stopping)
 #   resolve($id, $job, $cb)   tm_resolver.pl for player [id]: [cb]->($manifest, $why)
 #   index($cb, %o)        tm_db_indexer.pl (o: musicbrainz, mb_max, mb_secs, ua): [cb]->($status, $why)
 #   canRun()              1 when Lyrion's perl can start them here
@@ -59,6 +60,8 @@ sub lmsDb {
 sub canRun { return $^X && $^X =~ /perl[^\/\\]*$/i && -x $^X ? 1 : 0 }
 
 sub running { $jobs{ $_[0] } ? 1 : 0 }
+
+sub cancelAll { cancel($_) for keys %jobs }
 
 sub cancel {
 	my $j = delete $jobs{ shift() } or return 0;

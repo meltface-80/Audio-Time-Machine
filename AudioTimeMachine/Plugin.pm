@@ -8,6 +8,11 @@ use base qw(Slim::Plugin::OPMLBased);
 
 use Slim::Utils::Log;
 use Slim::Utils::Prefs;
+use Plugins::AudioTimeMachine::Commands;
+use Plugins::AudioTimeMachine::HelperManager;
+use Plugins::AudioTimeMachine::Indexing;
+use Plugins::AudioTimeMachine::Jobs;
+use Plugins::AudioTimeMachine::Player;
 
 use constant VERSION => '0.0.1';
 
@@ -21,8 +26,16 @@ sub logger { $log }
 
 sub initPlugin {
 	my $class = shift;
+	Plugins::AudioTimeMachine::Jobs::init();
+	Plugins::AudioTimeMachine::HelperManager::init($log);
+	Plugins::AudioTimeMachine::Player::init($log);
+	Plugins::AudioTimeMachine::Commands::init();
+	Plugins::AudioTimeMachine::Indexing::init($log);
 	$class->SUPER::initPlugin(tag => 'audiotimemachine', feed => \&_feed, is_app => 1, menu => 'radios', weight => 10);
 }
+
+# Lyrion stopping: no helper left running.
+sub shutdownPlugin { Plugins::AudioTimeMachine::HelperManager::cancelAll() }
 
 sub _feed { my ($client, $cb) = @_; $cb->({ items => [] }) }
 

@@ -141,11 +141,41 @@ package Stubs::Client;
 sub new { my ($c, $id) = @_; bless { id => $id, executed => [] }, $c }
 sub id { $_[0]{id} }
 sub name { $_[0]{id} }
+sub master { $_[0]{master} || $_[0] }
+sub isPlaying { $_[0]{playing} ? 1 : 0 }
+sub showBriefly { my ($s, $what, $opt) = @_; push @{ $s->{shown} }, $what; 1 }
+sub string { $_[1] }
 sub execute { my ($s, $w) = @_; push @{ $s->{executed} }, $w; 1 }
 sub pluginData { my ($s, $k, $v) = @_; $s->{pd}{$k} = $v if @_ > 2; $s->{pd}{$k} }
 
 package Slim::Control::Request;
 our %DISPATCH;
+# A request made in full (as the plugin makes its own playlist changes): executing it records its words and source, as
+# Stubs::Client::execute records, in the client's {requests}.
+sub new { my ($c, $id, $words) = @_; bless { results => {}, words => [@$words], client => Slim::Player::Client::getClient($id), params => {} }, $c }
+sub source { my $s = shift; $s->{source} = shift if @_; $s->{source} }
+sub execute { my $s = shift; push @{ $s->{client}{requests} }, { words => $s->{words}, source => $s->{source} } if $s->{client}; $s }
+sub isStatusDispatchable { 1 }
+# A CLI request for a dispatch the plugin added: [words], params from "name:value" words, answered into {results}.
+sub cli {
+	my ($client, @words) = @_;
+	my %p = map { /^([^:]+):(.*)$/ ? ($1 => $2) : () } @words;
+	my @plain = grep { !/^[^:]+:/ } @words;
+	my ($key) = grep { my @k = split / /; @k <= @plain && !grep { $k[$_] !~ /^_/ && $k[$_] ne $plain[$_] } 0 .. $#k } sort { length $b <=> length $a } keys %DISPATCH;
+	die "no dispatch for @words\n" unless $key;
+	my @k = split / /, $key;
+	for my $i (0 .. $#k) { $p{ $k[$i] } = $plain[$i] if $k[$i] =~ /^_/ }
+	my $r = bless { results => {}, words => [@words], client => $client, params => \%p, status => 'new' }, 'Slim::Control::Request';
+	$DISPATCH{$key}[3]->($r);
+	return $r;
+}
+sub getParam { $_[0]{params}{ $_[1] } }
+sub addResult { $_[0]{results}{ $_[1] } = $_[2] }
+sub setStatusDone { $_[0]{status} = 'done' }
+sub setStatusBadParams { $_[0]{status} = 'badparams' }
+sub setStatusBadDispatch { $_[0]{status} = 'baddispatch' }
+sub setStatusProcessing { $_[0]{status} = 'processing' }
+sub isStatusDone { ($_[0]{status} // '') eq 'done' }
 sub addDispatch { my ($words, $spec) = @_; $DISPATCH{ join ' ', @$words } = $spec }
 our @SUBS;
 sub subscribe { my ($cb, $filter) = @_; push @SUBS, [ $cb, $filter ] }
@@ -178,6 +208,22 @@ sub isStatusError { $_[0]{error} }
 sub getResults { $_[0]{results} }
 sub getResult { $_[0]{results}{ $_[1] } }
 $INC{'Slim/Control/Request.pm'} = __FILE__;
+
+package Slim::Player::Playlist;
+sub count { scalar @{ $_[0]{playlist} || [] } }
+sub song { my ($c, $i) = @_; my $id = ($c->{playlist} || [])->[ $i // $c->{index} // 0 ]; defined $id ? bless({ id => $id }, 'Stubs::Track') : undef }
+$INC{'Slim/Player/Playlist.pm'} = __FILE__;
+package Slim::Player::Source;
+sub playingSongIndex { $_[0]{index} // 0 }
+sub streamingSongIndex { $_[0]{index} // 0 }
+$INC{'Slim/Player/Source.pm'} = __FILE__;
+package Stubs::Track;
+sub id { $_[0]{id} }
+package Slim::Utils::Misc;
+our %BIN;
+sub findbin { $BIN{ $_[0] } }
+sub fileURLFromPath { my $p = shift; $p =~ s{ }{%20}g; "file://$p" }
+$INC{'Slim/Utils/Misc.pm'} = __FILE__;
 
 package Slim::Networking::SimpleAsyncHTTP;
 sub new { my ($c, $ok, $err, $opt) = @_; bless { ok => $ok, err => $err }, $c }
