@@ -30,6 +30,7 @@ sub menu {
 		{ name => 'A Random Day in…', type => 'link', items => [ map { _play("The ${_}s", "timemachine://random/${_}s") } (1960, 1970, 1980, 1990, 2000, 2010) ] },
 		{ name => 'The Chart for a Date (YYYY-MM-DD)', type => 'search', url => \&chartFor },
 		Plugins::AudioTimeMachine::Menu::setting('Chart', 'chart_region'),
+		Plugins::AudioTimeMachine::Menu::setting('Era Sound (experimental)', 'dsp'),
 		{ name => "Number ones from Wikipedia\x{2019}s lists (CC BY-SA); your own charts from the folder set in Settings", type => 'text' },
 	] });
 }

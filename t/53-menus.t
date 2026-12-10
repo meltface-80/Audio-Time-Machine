@@ -94,7 +94,7 @@ is($P->('otd_unit'), 'albums', 'never another setting');
 
 Plugins::AudioTimeMachine::Menu::drift($c, $cb);
 is($got->{items}[2]{name}, 'Start Date: 1965-01-01', 'Drift\'s start date');
-is(scalar @{ $got->{items} }, 6, 'Drift sharing On This Day\'s genres');
+is(scalar @{ $got->{items} }, 7, 'Drift sharing On This Day\'s genres');
 $Stubs::PREFS{'plugin.audiotimemachine:drift_own_genres'} = 1;
 Plugins::AudioTimeMachine::Menu::drift($c, $cb);
 is($got->{items}[-1]{name}, 'Its Excluded Genres: none left out', 'or its own');

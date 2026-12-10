@@ -47,6 +47,11 @@
 <div class="prefDesc">[% 'PLUGIN_AUDIOTIMEMACHINE_CSV_DESC' | string %]</div>
 [% END %]
 
+[% WRAPPER setting title="PLUGIN_AUDIOTIMEMACHINE_DSP" desc="PLUGIN_AUDIOTIMEMACHINE_DSP_DESC" %]
+[% PROCESS pick name="dsp" list=choices.dsp %]
+<div class="prefDesc">[% 'PLUGIN_AUDIOTIMEMACHINE_DSP_NOTE' | string %]</div>
+[% END %]
+
 [% WRAPPER setting title="PLUGIN_AUDIOTIMEMACHINE_INDEX" desc="PLUGIN_AUDIOTIMEMACHINE_INDEX_DESC" %]
 <div>[% IF index.status == 'ok' %][% index.indexed_tracks %] [% 'PLUGIN_AUDIOTIMEMACHINE_INDEX_TRACKS' | string %] [% index.exact_dates %] ([% index.exact_pct %]%)
 [% ELSIF index.status == 'running' %][% 'PLUGIN_AUDIOTIMEMACHINE_INDEX_RUNNING' | string %][% IF index.total %] ([% index.done %] / [% index.total %])[% END %]

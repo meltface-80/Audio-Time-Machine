@@ -82,7 +82,37 @@ $INC{'Slim/Utils/OSDetect.pm'} = __FILE__;
 package Slim::Schema;
 our $DBH;
 sub dbh { $DBH or die "no database\n" }
+our %TRACKS;   # id -> { path, title, artist, album, coverid, secs, year, content_type }
+sub find { my (undef, $what, $id) = @_; $what eq 'Track' && $TRACKS{$id} ? bless({ id => $id, %{ $TRACKS{$id} } }, 'Stubs::LibTrack') : undef }
 $INC{'Slim/Schema.pm'} = __FILE__;
+
+package Stubs::LibTrack;
+sub id { $_[0]{id} }
+sub url { "file://$_[0]{path}" }
+sub path { $_[0]{path} }
+sub title { $_[0]{title} }
+sub artistName { $_[0]{artist} }
+sub album { bless { title => $_[0]{album} }, 'Stubs::Album' }
+sub coverid { $_[0]{coverid} }
+sub secs { $_[0]{secs} }
+sub year { $_[0]{year} }
+sub tracknum { $_[0]{tracknum} }
+sub disc { $_[0]{disc} }
+package Stubs::Album;
+sub title { $_[0]{title} }
+
+package Slim::Music::Info;
+sub contentType { my $t = shift; ref $t ? $t->{content_type} : undef }
+$INC{'Slim/Music/Info.pm'} = __FILE__;
+
+# A song as Lyrion's streaming controller has one: the playlist's track (_track), and the track it plays (_currentTrack).
+package Stubs::Song;
+sub new { my ($c, $url) = @_; bless { track => bless({ url => $url }, 'Stubs::UrlTrack') }, $c }
+sub _track { $_[0]{track} }
+sub _currentTrack { my $s = shift; $s->{current} = shift if @_; $s->{current} }
+sub currentTrack { $_[0]{current} || $_[0]{track} }
+package Stubs::UrlTrack;
+sub url { $_[0]{url} }
 
 package Slim::Music::Import;
 our $LAST_SCAN = 0;

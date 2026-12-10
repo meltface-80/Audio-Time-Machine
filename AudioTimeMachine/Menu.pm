@@ -26,6 +26,7 @@ our %CHOICES = (
 	drift_source  => [['library', 'Library Release Dates'], ['charts', 'Historical Charts'], ['hybrid', 'Hybrid']],
 	drift_own_genres => [[0, 'Same as On This Day'], [1, 'Its Own']],
 	chart_region  => [['UK', 'UK'], ['US', 'US']],
+	dsp           => [['none', 'Off'], ['stations', 'Era Stations Only'], ['am_1960s', '1960s AM Radio'], ['fm_1980s', '1980s FM Stereo'], ['vinyl', 'Vinyl']],
 );
 my @STARTS = map { "$_-01-01" } (1950, 1955, 1960, 1965, 1970, 1975, 1980, 1985, 1990, 1995, 2000, 2005, 2010, 2015);
 
@@ -104,6 +105,7 @@ sub drift {
 		setting('Drift Speed', 'drift_rate'),
 		setting('Content Source', 'drift_source'),
 		setting('Excluded Genres', 'drift_own_genres'),
+		setting('Era Sound (experimental)', 'dsp'),
 	);
 	push @items, _genres('Its Excluded Genres', 'drift_excluded_genres') if $p->get('drift_own_genres');
 	$cb->({ items => \@items });
