@@ -198,9 +198,16 @@ my @era = grep { $_->{kind} eq 'era' } @{ ($now || {})->{entries} || [] };
 # (Lyrion lists the track playing by the file it is playing: one may show as the library's)
 ok(@era && grep({ $_->{kind} eq 'lib' } @{ $now->{entries} }) <= 1, 'with an era sound, its tracks are queued as era-sound tracks') or diag(explain($now));
 ok(@era && !grep({ my $f = $_->{file}; !grep { $_ eq $f } @OTD } @era), 'and they are the day\'s tracks');
-ok($L->waitFor(30, 'the era sound playing', sub { my $n = now(); $n && $n->{mode} eq 'play' && $n->{time} > 1 }), 'Lyrion plays them');
-ok($L->waitFor(30, 'SoX', sub { grep { /Matched: tmam->\w+ via: .*sox/ } $L->log }), 'through SoX, with the AM filters (custom-convert.conf)')
-	or diag(join '', grep { /Matched:|tmam|transcod/i } $L->log);
+# past the spoken bumper: an era-sound track itself playing, a second into it (Lyrion lists it by its file)
+ok($L->waitFor(30, 'an era-sound track playing', sub {
+	my $n = now() or return 0;
+	$n->{mode} eq 'play' && $n->{time} > 1 && (($n->{entries}[ $n->{cur} ] || {})->{kind} // '') =~ /^(?:lib|era)$/;
+}), 'Lyrion plays them') or diag(explain(now()));
+ok(grep({ /Matched: tmam->\w+ via: \[sox\]/ } $L->log), 'through SoX, with the AM filters (custom-convert.conf)')
+	or diag(join '', grep { /Matched:|Using command|am_1960s|overrid/i } $L->log);
+$L->rpc($MAC, 'time', 2);
+ok($L->waitFor(20, 'SoX started at 2 s', sub { grep { /Using command for conversion: .*sox.* - trim 2(?:\.0*)? rate 44100/ } $L->log }), 'a seek in it: SoX starts at the time asked')
+	or diag(join '', grep { /Matched:|Using command|seek/i } $L->log);
 pref(dsp => 'none');
 
 # PINNED TO HOME: a favourite, played as Material plays one
@@ -248,6 +255,18 @@ my $saved = $L->post('/plugins/AudioTimeMachine/settings/basic.html', \%form);
 ok($saved->{success}, 'the settings page saves');
 is(prefOf('otd_limit'), 7, 'what was changed is kept');
 is_deeply({ map { ($_ => prefOf($_)) } @keep }, \%before, 'and what was not is as it was');
+
+# THE INDEX BUILT AGAIN after all that played: what the plugin played of its own (the spoken bumpers Lyrion keeps as
+# tracks, the era-sound URLs) is not the library
+my ($since, $again) = (time(), 0);
+my $ix2 = $L->waitFor(180, 'the date index built again', sub {
+	my $s = $L->rpc(undef, 'audiotimemachine', 'status') or return 0;
+	return $s if ($s->{index_status} // '') eq 'ok' && ($s->{index_built_at} // 0) >= $since;
+	if (($s->{index_status} // '') ne 'running' && time() - $again > 20) { $L->rpc(undef, 'audiotimemachine', 'reindex'); $again = time() }
+	return 0;
+});
+ok($ix2, 'the date index is built again');
+is($ix2 && $ix2->{index_indexed_tracks}, scalar @lib, 'from the library alone: none of the plugin\'s own bumpers or era-sound tracks');
 
 # NOTHING WENT WRONG IN THE PLUGIN, AND IT STOPS CLEANLY
 my @log = $L->log;
