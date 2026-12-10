@@ -1,0 +1,69 @@
+name: Release
+
+# A release is cut by merging a RELEASE PR to main: one that sets a new version in AudioTimeMachine/install.xml (and
+# Plugin.pm) and gives it its own `## vX.Y.Z` section in CHANGELOG.md. On main, this workflow then tags that commit
+# vX.Y.Z, tests it, builds AudioTimeMachine.zip and publishes the release (notes: the version's CHANGELOG section and the
+# zip's sha1, the checksum repo.xml carries). Any other merge releases nothing: its version is already tagged, or has
+# no section of its own yet. A vX.Y.Z tag pushed by hand, or Run workflow, (re)publishes that version.
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Which version, and is it to be released
+        run: |
+          V=$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' AudioTimeMachine/install.xml)
+          TAG="v$V"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "install.xml's version $V is not X.Y.Z"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$TAG" ]; then echo "Tag $GITHUB_REF_NAME is not this commit's version ($TAG)"; exit 1; fi
+          GO=1
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF_TYPE" = branch ]; then
+            if ! grep -Eq "^## v?${V//./\\.}\$" CHANGELOG.md; then echo "$TAG has no CHANGELOG section of its own yet: nothing to release"; GO=0
+            elif git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then echo "$TAG is already released: nothing to do"; GO=0; fi
+          fi
+          echo "GO=$GO" >> "$GITHUB_ENV"
+      - name: Perl modules the tests need
+        if: env.GO == '1'
+        run: sudo apt-get update && sudo apt-get install -y libjson-xs-perl libdbi-perl libdbd-sqlite3-perl libproc-background-perl libaudio-scan-perl sox
+      - name: Tests
+        if: env.GO == '1'
+        run: prove -lr t
+      - name: Build AudioTimeMachine.zip
+        if: env.GO == '1'
+        run: |
+          sha=$(tools/build-zip.sh dist)
+          echo "$sha" | grep -Eq '^[0-9a-f]{40}$'
+          echo "SHA1=$sha" >> "$GITHUB_ENV"
+      - name: Release notes
+        if: env.GO == '1'
+        run: |
+          awk -v v="${TAG#v}" '/^## /{on = ($2 == v || $2 == "v" v); next} on' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md
+          printf '\nAudioTimeMachine.zip sha1: `%s`\n' "$SHA1" >> notes.md
+      - name: Tag and publish
+        if: env.GO == '1'
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/AudioTimeMachine.zip --clobber
+            gh release edit "$TAG" --notes-file notes.md
+          else
+            gh release create "$TAG" dist/AudioTimeMachine.zip --target "$GITHUB_SHA" --title "Audio Time-Machine $TAG" --notes-file notes.md
+          fi
