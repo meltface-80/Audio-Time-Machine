@@ -2,8 +2,8 @@ package Plugins::AudioTimeMachine::PlayerState;
 
 # EVERY PLAYER'S OWN STATE (spec v2 §2.3), on Lyrion's thread. A start bumps the player's epoch_id; an answer from a
 # helper carries the epoch it was asked for and is dropped when the player has been started again since. is_resolving
-# stops a second helper for the same player. The plugin's own playlist changes are made while the player is "quiet",
-# so its own playlist hooks never answer them. Drift's clock moves only while the player plays.
+# stops a second helper for the same player. What the plugin queued in a start is kept (mine), so its own playlist
+# changes never end it (Player.pm). Drift's clock moves only while the player plays.
 #   get($client)                    the player's state (made on first use)
 #   ids()                           the players with a state
 #   begin($client, $mode, \%params) a new start: epoch_id bumped, a helper still choosing for the player stopped, the
@@ -13,8 +13,6 @@ package Plugins::AudioTimeMachine::PlayerState;
 #                                   $manifest) when it answers this epoch, [cb]->(undef, $why) when it failed in it;
 #                                   never for an older epoch. 0 (and nothing asked) while a helper is still choosing
 #   current($client, $manifest)     1 when [manifest] answers the player's current epoch
-#   quiet($client [, $secs])        the player's playlist events ignored for [secs] (2): the plugin's own changes
-#   ignoring($client)               1 while they are
 #   played($client, @ids)           tracks never chosen again in this start (the last 2000 kept): library ids, and
 #                                   songs from a streaming service as songKey()s, the catalog's albums as
 #                                   CatalogPick::albumKey()s
@@ -40,7 +38,7 @@ my $epochs = 0;   # one count for all players, so an epoch is never reused, even
 
 sub get {
 	my $id = ref $_[0] ? $_[0]->id : $_[0];
-	return $STATE{$id} ||= { id => $id, mode => '', epoch_id => 0, is_resolving => 0, ignore_until => 0, played => [], seen => {},
+	return $STATE{$id} ||= { id => $id, mode => '', epoch_id => 0, is_resolving => 0, played => [], seen => {}, mine => {},
 		drift_elapsed_secs => 0, last_tick => undef };
 }
 
@@ -53,7 +51,7 @@ sub begin {
 	my $s = get($client);
 	Plugins::AudioTimeMachine::HelperManager::cancel("resolve:$s->{id}");
 	%$s = (%$s, mode => $mode, params => { %{ $params || {} } }, epoch_id => ++$epochs, is_resolving => 0,
-		played => [], seen => {}, drift_elapsed_secs => 0, last_tick => undef, texts => {}, labels => {}, target_date => undef);
+		played => [], seen => {}, mine => {}, drift_elapsed_secs => 0, last_tick => undef, texts => {}, labels => {}, target_date => undef);
 	return $s->{epoch_id};
 }
 
@@ -88,14 +86,6 @@ sub resolve {
 	});
 	return 1;
 }
-
-sub quiet {
-	my ($client, $secs) = @_;
-	my $s = get($client);
-	my $until = time() + ($secs // 2);
-	$s->{ignore_until} = $until if $until > $s->{ignore_until};
-}
-sub ignoring { get(shift)->{ignore_until} >= time() ? 1 : 0 }
 
 sub played {
 	my ($client, @ids) = @_;
