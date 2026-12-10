@@ -56,6 +56,8 @@ sub start {
 		$p{rate} ||= $prefs->get('drift_rate');
 	}
 	Plugins::AudioTimeMachine::PlayerState::begin($client, $mode, \%p);
+	# Lyrion's notices of what led here (its playlist cleared for the shortcut) come after: not a replacement
+	Plugins::AudioTimeMachine::PlayerState::quiet($client, 2);
 	Plugins::AudioTimeMachine::PlayerState::get($client)->{dsp} = dspFor($mode, \%p);
 	my $job = _job($client, $mode, \%p);
 	Plugins::AudioTimeMachine::PlayerState::resolve($client, $job, sub {
@@ -194,8 +196,20 @@ sub _event {
 	return unless $s->{mode};
 	if ($req->isCommand([['playlist'], ['newsong']])) { return _newsong($client, $s) }
 	return if ($req->source // '') eq SOURCE || Plugins::AudioTimeMachine::PlayerState::ignoring($client);
+	# Lyrion's notice of a shortcut played (playlist play timemachine://drift) comes after the mode it started
+	# (overridePlayback): not a replacement (as Random Mix, Lyrion's bug 8652)
+	return if Plugins::AudioTimeMachine::ProtocolHandler::parse(_itemUrl($req));
 	$log->info('audio time-machine: ' . $client->name . "'s playlist replaced: $s->{mode} ends") if $log;
 	Plugins::AudioTimeMachine::PlayerState::stop($client);
+}
+
+# the URL a playlist command was given: a URL, the first of a list (XMLBrowser), or an item or track's
+sub _itemUrl {
+	my $item = eval { shift->getParam('_item') };
+	$item = $item->[0] if ref $item eq 'ARRAY';
+	$item = $item->{play} || $item->{url} if ref $item eq 'HASH';
+	$item = eval { $item->url } if ref $item && ref $item ne 'HASH';
+	return defined $item && !ref $item ? $item : '';
 }
 
 sub _newsong {
