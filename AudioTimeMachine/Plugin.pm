@@ -32,6 +32,7 @@ sub initPlugin {
 	Plugins::AudioTimeMachine::Jobs::init();
 	Plugins::AudioTimeMachine::HelperManager::init($log);
 	Plugins::AudioTimeMachine::Player::init($log);
+	Plugins::AudioTimeMachine::ServiceApi::init($log);
 	Plugins::AudioTimeMachine::Commands::init();
 	Plugins::AudioTimeMachine::Indexing::init($log);
 	Slim::Player::ProtocolHandlers->registerHandler(timemachine => 'Plugins::AudioTimeMachine::ProtocolHandler');

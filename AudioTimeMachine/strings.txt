@@ -121,6 +121,15 @@ PLUGIN_AUDIOTIMEMACHINE_MUSICBRAINZ
 PLUGIN_AUDIOTIMEMACHINE_REINDEX
 	EN	Build the index again when I save
 
+PLUGIN_AUDIOTIMEMACHINE_SERVICES
+	EN	Streaming Services
+
+PLUGIN_AUDIOTIMEMACHINE_SERVICES_DESC
+	EN	What the library hasn't, found on Qobuz, TIDAL, Deezer or Spotify (Spotty) through their own plugins, when one is installed and signed in on the server: a chart's songs you don't own, played in their place. The services are asked in the order set here until one has the song; one set to Never is not asked. Off asks none.
+
+PLUGIN_AUDIOTIMEMACHINE_SVC_SHARE
+	EN	From streaming services:
+
 PLUGIN_AUDIOTIMEMACHINE_DSP
 	EN	Era Sound (experimental)
 

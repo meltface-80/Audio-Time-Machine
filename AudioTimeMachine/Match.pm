@@ -1,7 +1,9 @@
 package Plugins::AudioTimeMachine::Match;
 
-# A CHART ENTRY FOUND IN THE LIBRARY (spec §4.4, two-pass matching). Runs only in tm_resolver.pl.
+# A CHART ENTRY FOUND IN THE LIBRARY (spec §4.4, two-pass matching). find runs only in tm_resolver.pl.
 #   find($dbh, $artist, $title, $year, $filterSql, @bind)   the library's best track for it: { track_id, ... } or undef
+#   same($artist, $title, $theirArtist, $theirTitle)       whether another's song is the chart's, by the same passes
+#                                                          (Services.pm: a streaming service's search results)
 # Pass 1: the same normalized artist and title. Pass 2: the same title by an artist that is part of the chart's credit
 # ("Paul McCartney and Michael Jackson" holds "Paul McCartney") or 0.86 alike, or a 0.86-alike title by the same artist
 # with the same numbers in it.
@@ -45,6 +47,16 @@ sub _alike {
 	my ($x, $y) = @_;
 	return 0 unless join(' ', $x =~ /\d+/g) eq join(' ', $y =~ /\d+/g);
 	return Plugins::AudioTimeMachine::Normalizer::similarity($x, $y) >= ALIKE;
+}
+
+sub same {
+	my ($artist, $title, $a2, $t2) = @_;
+	my ($na, $nt) = (Plugins::AudioTimeMachine::Normalizer::artist($artist), Plugins::AudioTimeMachine::Normalizer::title($title));
+	my ($ca, $ct) = (Plugins::AudioTimeMachine::Normalizer::artist($a2), Plugins::AudioTimeMachine::Normalizer::title($t2));
+	return 0 unless length $nt && length $ct;
+	return 1 if $ct eq $nt && ($ca eq $na || _within($ca, $na) || _within($na, $ca)
+		|| Plugins::AudioTimeMachine::Normalizer::similarity($ca, $na) >= ALIKE);
+	return length $na && $ca eq $na && _alike($ct, $nt) ? 1 : 0;
 }
 
 sub find {

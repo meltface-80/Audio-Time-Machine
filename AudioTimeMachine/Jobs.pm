@@ -25,6 +25,7 @@ our %DEFAULTS = (
 	drift_own_genres => 0, drift_excluded_genres => [],
 	chart_region => 'UK', chart_count => 20, wiki => 1, charts_dir => '', musicbrainz => 1,
 	tts => 'auto', piper_model => '', dsp => 'none',
+	svc_share => 50, svc_qobuz => 1, svc_tidal => 2, svc_deezer => 3, svc_spotify => 4,
 );
 our %SPANS = ('all' => [undef, undef], '1950-1979' => [1950, 1979], '1980-1999' => [1980, 1999], '2000-' => [2000, undef]);
 use constant DRIFT_FIRST => 6;   # tracks queued when Drift starts; then a few more as they run low
