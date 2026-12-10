@@ -164,12 +164,20 @@ ok(@soon == 1 && $soon[0]{at} <= Time::HiRes::time() + 10, 'a scan ended: built 
 Stubs::runTimers();
 is_deeply($indexed[-1], { musicbrainz => 1, ua => Plugins::AudioTimeMachine::Jobs::ua() }, 'with MusicBrainz as set');
 $indexedCb[-1]->({ status => 'ok', indexed_tracks => 1, exact_dates => 0 });
-like(Plugins::AudioTimeMachine::Jobs::prefs()->get('index_version'), qr/^\d+\.\d+\.\d+$/, 'built: kept with the plugin\'s version');
+is(Plugins::AudioTimeMachine::Jobs::prefs()->get('index_format'), Plugins::AudioTimeMachine::Indexing::FORMAT, 'built: kept with how it was built');
 Index::make(Plugins::AudioTimeMachine::HelperManager::indexFile(), []);   # an index, newer than any scan
 my $soon = sub { @Stubs::TIMERS = (); Plugins::AudioTimeMachine::Indexing::init(); scalar grep { $_->{code} == \&Plugins::AudioTimeMachine::Indexing::_soon } @Stubs::TIMERS };
-is($soon->(), 0, 'an index this version built, and no scan since: not built again');
-Plugins::AudioTimeMachine::Jobs::prefs()->set('index_version', '0.0.1-older');
-is($soon->(), 1, 'one an older version built (the plugin updated): built again a minute after Lyrion starts');
+is($soon->(), 0, 'an index built this way, and no scan since: not built again (an update that leaves it as it was)');
+my $ip = Plugins::AudioTimeMachine::Jobs::prefs();
+$ip->set('index_format', Plugins::AudioTimeMachine::Indexing::FORMAT() - 1);
+is($soon->(), 1, 'one built another way (an update that changed how): built again a minute after Lyrion starts');
+$ip->set('index_format', undef);
+$ip->set('index_version', '0.0.3');
+is(Plugins::AudioTimeMachine::Indexing::built(), 1, '...one 0.0.3 built, before the format was kept: format 1');
+$ip->set('index_version', '0.0.1');
+is(Plugins::AudioTimeMachine::Indexing::built(), 0, '...one 0.0.1 built: not known');
+is($soon->(), 1, '...so built again');
+$ip->set('index_format', Plugins::AudioTimeMachine::Indexing::FORMAT());
 $r = Slim::Control::Request::cli(undef, 'audiotimemachine', 'reindex');
 is_deeply([ $r->{results}{started}, scalar @indexed ], [1, 2], 'reindex');
 open(my $fh, '>', Plugins::AudioTimeMachine::HelperManager::statusFile()) or die;
