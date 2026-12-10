@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- On This Day, Drift (from the library) and the era stations mix in albums your library hasn't, from the catalog, played from your streaming services: the share set for them (50% unless changed), more when the library has too little for the date (as a Qobuz library has, until its release days are found), less when the catalog has. An album the library has, one played already in the start, and one by an artist whose music is mostly a genre left out (or like such an artist) is not taken. Each is found on the services in the order set (by artist and title, the edition nearest its year) and one of its tracks played, or all of it when On This Day plays full albums. Your artists' albums and similar artists' can each be turned off (settings page, Radio & Charts menu). With no catalog yet, or no service, what plays is as before.
 - repo.xml points at v0.0.2's AudioTimeMachine.zip and its sha1, so Lyrion's Manage Plugins offers the update.
 
 ## v0.0.2

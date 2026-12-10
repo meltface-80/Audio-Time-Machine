@@ -130,6 +130,18 @@ PLUGIN_AUDIOTIMEMACHINE_SERVICES_DESC
 PLUGIN_AUDIOTIMEMACHINE_SVC_SHARE
 	EN	From streaming services:
 
+PLUGIN_AUDIOTIMEMACHINE_SRC
+	EN	Albums your library hasn't, mixed into On This Day, Drift and the era stations:
+
+PLUGIN_AUDIOTIMEMACHINE_SRC_OWN
+	EN	Your artists' albums
+
+PLUGIN_AUDIOTIMEMACHINE_SRC_SIMILAR
+	EN	Similar artists' albums (from ListenBrainz)
+
+PLUGIN_AUDIOTIMEMACHINE_SRC_DESC
+	EN	From the catalog the plugin keeps of them, with their release days (from Music & Artist Information and MusicBrainz), played from the first service above that has them. Their share of what plays is the one set above.
+
 PLUGIN_AUDIOTIMEMACHINE_DSP
 	EN	Era Sound (experimental)
 

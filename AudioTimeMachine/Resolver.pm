@@ -6,15 +6,22 @@ package Plugins::AudioTimeMachine::Resolver;
 #                        label } or { status => 'error', error }
 #   items: { type => 'track', track_id, date, label }, { type => 'interstitial', text, file } (file: a spoken
 #   bumper's FLAC or WAV, when a speech program is there) and, when the job says [services], { type => 'search',
-#   artist, title, year, date, label } for a chart song the library hasn't (the plugin asks Services.pm for it)
+#   artist, title, year, date, label } for a chart song the library hasn't (the plugin asks Services.pm for it), and
+#   { type => 'search', kind => 'album', artist, title (the album's), year, date, whole } for an album of the catalog
+#   the library hasn't (CatalogPick.pm): one of its tracks, or all of them ([whole], On This Day's full albums)
+# With [services], [share] and a catalog ([catalog_db]), On This Day, Drift (from the library) and the stations mix
+# the catalog's albums in: [share]% of what plays, more when the library has too little, less when the catalog has.
 # Modes: on_this_day, drift (source library, charts or hybrid), station, chart (chart files, else Wikipedia's
 # number ones for the region).
 
 use strict;
 use warnings;
+use sort 'stable';
 use File::Spec::Functions qw(catfile);
 use List::Util ();
 use Plugins::AudioTimeMachine::Bumpers;
+use Plugins::AudioTimeMachine::Catalog;
+use Plugins::AudioTimeMachine::CatalogPick;
 use Plugins::AudioTimeMachine::Charts;
 use Plugins::AudioTimeMachine::Dates;
 use Plugins::AudioTimeMachine::IndexDB;
@@ -57,6 +64,36 @@ sub _fromChart {
 	return (\@items, $missing || 0);
 }
 
+# The catalog's albums for a mode, as units of what plays (one item each); none when there is no catalog to ask.
+sub _catalog {
+	my ($job, $idx, $how, $n) = @_;
+	return [] unless $job->{services} && $job->{share} && $job->{catalog_db} && -s $job->{catalog_db};
+	my $albums = eval {
+		my $cat = Plugins::AudioTimeMachine::Catalog::connect($job->{catalog_db}, 1);
+		my $a = Plugins::AudioTimeMachine::CatalogPick->can($how)->($cat, $idx, { %$job, limit => $n });
+		$cat->disconnect;
+		$a;
+	} || [];
+	my $whole = $how eq 'onThisDay' && ($job->{otd_unit} // '') eq 'albums';
+	return [ map { [ { type => 'search', kind => 'album', artist => $_->{artist}, title => $_->{title}, year => $_->{year}, date => $_->{date},
+		($whole ? (whole => 1) : ()) } ] } @$albums ];
+}
+
+# [n] units of what plays: [share]% from the catalog's, the rest the library's; by date, or shuffled. As the library
+# has them when the catalog has none.
+sub _mix {
+	my ($lib, $cat, $n, $share, $byDate) = @_;
+	return [ map { @$_ } @$lib ] unless @$cat;
+	my $nc = int($n * ($share // 0) / 100 + 0.5);
+	$nc = List::Util::max($nc, $n - @$lib);           # the library too short: more of the catalog
+	$nc = List::Util::min($nc, scalar @$cat);         # the catalog too short: more of the library
+	my $nl = List::Util::min(scalar @$lib, $n - $nc);
+	my @keep = sort { $a <=> $b } (List::Util::shuffle(0 .. $#$lib))[0 .. $nl - 1];   # which of the library's, in its order
+	my @u = ((map { $lib->[$_] } @keep), @$cat[0 .. $nc - 1]);
+	@u = $byDate ? sort { ($a->[0]{date} // '') cmp ($b->[0]{date} // '') } @u : List::Util::shuffle(@u);   # a day's kept in order
+	return [ map { @$_ } @u ];
+}
+
 sub run {
 	my ($job, $http) = @_;
 	srand($job->{seed}) if defined $job->{seed};
@@ -69,7 +106,14 @@ sub run {
 	$job = { %$job, target_date => $date };
 	my ($items, $missing, $note, $groupOf, $textOf) = ([], 0, undef);
 	if ($mode eq 'on_this_day') {
-		$items = [ map { _track($_) } @{ Plugins::AudioTimeMachine::Pick::onThisDay($dbh, $job) } ];
+		my $whole = ($job->{otd_unit} // '') eq 'albums';
+		my (@lib, %at);
+		for my $r (@{ Plugins::AudioTimeMachine::Pick::onThisDay($dbh, $job) }) {
+			my ($t, $album) = (_track($r), $whole ? $r->{album_id} : undef);   # a whole album: one unit
+			if ($album && defined $at{$album}) { push @{ $lib[ $at{$album} ] }, $t } else { $at{$album} = @lib if $album; push @lib, [$t] }
+		}
+		my $n = $whole ? ($job->{album_limit} || 4) : ($job->{limit} || 25);
+		$items = _mix(\@lib, _catalog($job, $dbh, 'onThisDay', $n), $n, $job->{share}, ($job->{otd_order} // '') eq 'chronological');
 		$note = 'nothing in the library was released on ' . _monthDay($date) unless @$items;
 		$groupOf = sub { substr($_[0]{date}, 0, 4) };
 		$textOf  = sub { Plugins::AudioTimeMachine::Bumpers::dateText(substr($_[0]{date}, 0, 4) . substr($date, 4)) };
@@ -81,7 +125,11 @@ sub run {
 			($items) = _fromChart($dbh, $job, $chart);   # the avoided tracks are left out by the match already
 			$note = $chart->{note};
 		}
-		if ($source eq 'hybrid' || !@$items) {
+		if ($source eq 'library') {
+			my $n = $job->{limit} || 4;
+			$items = _mix([ map { [ _track($_) ] } @{ Plugins::AudioTimeMachine::Pick::drift($dbh, $job) } ], _catalog($job, $dbh, 'drift', $n), $n, $job->{share}, 1);
+		}
+		elsif ($source eq 'hybrid' || !@$items) {
 			my $lib = [ map { _track($_) } @{ Plugins::AudioTimeMachine::Pick::drift($dbh, $job) } ];
 			$items = $source eq 'hybrid' ? [ grep { defined } map { ($items->[$_], $lib->[$_]) } 0 .. List::Util::max($#$items, $#$lib) ] : $lib;
 			splice(@$items, $job->{limit} || 4) if @$items > ($job->{limit} || 4);
@@ -90,7 +138,9 @@ sub run {
 		$textOf  = sub { Plugins::AudioTimeMachine::Bumpers::dateText($date) };
 	}
 	elsif ($mode eq 'station') {
-		$items = [ map { _track($_) } @{ Plugins::AudioTimeMachine::Pick::station($dbh, { %$job, target_date => $given }) } ];
+		my $n = $job->{limit} || 25;
+		my $sj = { %$job, target_date => $given };
+		$items = _mix([ map { [ _track($_) ] } @{ Plugins::AudioTimeMachine::Pick::station($dbh, $sj) } ], _catalog($sj, $dbh, 'station', $n), $n, $job->{share});
 		$note = 'nothing in the library is from those years' unless @$items;
 		$groupOf = sub { substr($_[0]{date}, 0, 4) };
 		$textOf  = sub { substr($_[0]{date}, 0, 4) };

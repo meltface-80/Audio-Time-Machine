@@ -17,14 +17,14 @@ use Plugins::AudioTimeMachine::ServiceApi;
 
 my @PREFS = qw(otd_unit otd_order otd_limit otd_album_limit year_span excluded_genres interstitials interstitial_freq tts piper_model
 	drift_start drift_rate drift_source drift_window_days drift_own_genres drift_excluded_genres chart_region chart_count wiki charts_dir musicbrainz dsp
-	svc_share svc_qobuz svc_tidal svc_deezer svc_spotify);
+	svc_share svc_qobuz svc_tidal svc_deezer svc_spotify src_own src_similar);
 my %ENUM = (
 	(map { ($_ => [ map { $_->[0] } @{ $Plugins::AudioTimeMachine::Menu::CHOICES{$_} } ]) } qw(otd_unit year_span drift_rate drift_source chart_region dsp
 		svc_share svc_qobuz svc_tidal svc_deezer svc_spotify)),
 	otd_order => [qw(shuffle chronological)], tts => ['auto', 'espeak-ng', 'espeak', 'piper', 'off'],
 );
 my %INT = (otd_limit => [1, 200], otd_album_limit => [1, 20], interstitial_freq => [1, 20], drift_window_days => [1, 60], chart_count => [1, 100]);
-my @BOXES = qw(interstitials drift_own_genres wiki musicbrainz);
+my @BOXES = qw(interstitials drift_own_genres wiki musicbrainz src_own src_similar);
 
 sub name  { Slim::Web::HTTP::CSRF->protectName('PLUGIN_AUDIOTIMEMACHINE') }
 sub page  { Slim::Web::HTTP::CSRF->protectURI('plugins/AudioTimeMachine/settings/basic.html') }

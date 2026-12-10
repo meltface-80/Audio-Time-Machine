@@ -32,6 +32,8 @@ sub menu {
 		Plugins::AudioTimeMachine::Menu::setting('Chart', 'chart_region'),
 		Plugins::AudioTimeMachine::Menu::setting('Era Sound (experimental)', 'dsp'),
 		Plugins::AudioTimeMachine::Menu::setting('Streaming Services', 'svc_share'),
+		Plugins::AudioTimeMachine::Menu::setting("Albums You Haven\x{2019}t: Your Artists\x{2019}", 'src_own'),
+		Plugins::AudioTimeMachine::Menu::setting("Albums You Haven\x{2019}t: Similar Artists\x{2019}", 'src_similar'),
 		{ name => "Number ones from Wikipedia\x{2019}s lists (CC BY-SA); your own charts from the folder set in Settings", type => 'text' },
 	] });
 }

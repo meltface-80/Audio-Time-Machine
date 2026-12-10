@@ -28,6 +28,8 @@ our %CHOICES = (
 	chart_region  => [['UK', 'UK'], ['US', 'US']],
 	dsp           => [['none', 'Off'], ['stations', 'Era Stations Only'], ['am_1960s', '1960s AM Radio'], ['fm_1980s', '1980s FM Stereo'], ['vinyl', 'Vinyl']],
 	svc_share     => [[0, 'Off'], [25, '25%'], [50, '50%'], [75, '75%'], [100, '100%']],
+	src_own       => [[1, 'On'], [0, 'Off']],
+	src_similar   => [[1, 'On'], [0, 'Off']],
 	(map { ("svc_$_" => [[1, '1st'], [2, '2nd'], [3, '3rd'], [4, '4th'], [0, 'Never']]) } qw(qobuz tidal deezer spotify)),
 );
 my @STARTS = map { "$_-01-01" } (1950, 1955, 1960, 1965, 1970, 1975, 1980, 1985, 1990, 1995, 2000, 2005, 2010, 2015);
