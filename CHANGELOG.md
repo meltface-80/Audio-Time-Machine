@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- repo.xml points at v0.0.2's AudioTimeMachine.zip and its sha1, so Lyrion's Manage Plugins offers the update.
+
 ## v0.0.2
 
 - The catalog never asks MusicBrainz while the index is being built or release days are being asked about (both ask it too, and it takes one request a second): its own timer waits ten minutes instead, and a build starts it when done.
