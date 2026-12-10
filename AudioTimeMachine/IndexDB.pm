@@ -57,6 +57,7 @@ our @SCHEMA = (
 	q{CREATE INDEX IF NOT EXISTS idx_norm_match ON indexed_tracks (norm_artist, norm_title)},
 	q{CREATE INDEX IF NOT EXISTS idx_album_group ON indexed_tracks (album_id, release_month, release_day)},
 	q{CREATE INDEX IF NOT EXISTS idx_genre_name ON track_genres (genre_name)},
+	q{CREATE INDEX IF NOT EXISTS idx_title ON indexed_tracks (norm_title)},
 );
 
 sub uri {
