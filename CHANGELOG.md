@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- repo.xml points at v0.0.3's AudioTimeMachine.zip and its sha1, so Lyrion's Manage Plugins offers the update.
+
 ## v0.0.3
 
 - Fixed: nothing played from a shortcut (a favourite, a Home item, Lyrion's menus). Lyrion tells the plugin of
