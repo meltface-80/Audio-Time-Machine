@@ -35,10 +35,12 @@ my %cmd = ('timemachine://otd' => 'audiotimemachine otd_play', 'timemachine://dr
 	'timemachine://random/1990s/uk' => 'audiotimemachine random decade:1990s region:UK');
 for my $u (sort keys %cmd) {
 	$c->{executed} = [];
-	ok($H->overridePlayback($c, $u), "$u played...");
+	is(Stubs::lyrionPlays($H, $c, $u), 'overridden', "$u played as Lyrion plays it: taken over...");
 	is(join(' ', @{ $c->{executed}[0] || [] }), $cmd{$u}, '...starts its mode on the player');
 }
-ok(!$H->overridePlayback($c, 'timemachine://nothing'), 'anything else is not played');
+$c->{executed} = [];
+is(Stubs::lyrionPlays($H, $c, 'timemachine://nothing'), 'refused: PROBLEM_OPENING', 'anything else is not played');
+ok(!$H->overridePlayback($c, 'timemachine://nothing') && !@{ $c->{executed} }, '...and starts nothing');
 is($H->getMetadataFor($c, 'timemachine://drift')->{title}, 'Time-Travel Drift', 'its name in Now Playing');
 
 # Pinning to Home.

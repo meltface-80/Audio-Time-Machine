@@ -114,6 +114,21 @@ sub currentTrack { $_[0]{current} || $_[0]{track} }
 package Stubs::UrlTrack;
 sub url { $_[0]{url} }
 
+# A URL played as Lyrion plays it (Slim::Player::Song::getNextSong, then StreamingController::_Stream): a handler that
+# can getNextTrack is asked for the track first, and only when it says yes is the song streamed, where a handler that
+# can overridePlayback is given it instead. 'refused: <why>', 'overridden' or 'streamed'.
+package Stubs;
+sub lyrionPlays {
+	my ($handler, $client, $url) = @_;
+	my $song = Stubs::Song->new($url);
+	my ($ok, @err) = (0);
+	if ($handler->can('getNextTrack')) { $handler->getNextTrack($song, sub { $ok = 1 }, sub { @err = @_ }) }
+	else { $ok = 1 }
+	return 'refused: ' . ($err[0] // 'no answer') unless $ok;
+	return 'overridden' if $handler->can('overridePlayback') && $handler->overridePlayback($client, $song->currentTrack->url);
+	return 'streamed';
+}
+
 package Slim::Music::Import;
 our $LAST_SCAN = 0;
 sub lastScanTime { $LAST_SCAN }
