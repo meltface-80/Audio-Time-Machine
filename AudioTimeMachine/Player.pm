@@ -16,8 +16,11 @@ package Plugins::AudioTimeMachine::Player;
 
 use strict;
 use warnings;
+use List::Util ();
 use Time::HiRes ();
 use Slim::Utils::Timers;
+use Plugins::AudioTimeMachine::CatalogPick;
+use Plugins::AudioTimeMachine::HelperManager;
 use Plugins::AudioTimeMachine::Jobs;
 use Plugins::AudioTimeMachine::Nested;
 use Plugins::AudioTimeMachine::PlayerState;
@@ -78,11 +81,16 @@ sub start {
 	});
 }
 
-# The resolver's job: with [services] when a streaming service can be asked for what the library hasn't.
+# The resolver's job: with [services] when a streaming service can be asked for what the library hasn't, and then the
+# share of what plays that may come from them, the catalog's albums to take (src_own, src_similar) and the catalog.
 sub _job {
 	my ($client, $mode, $p) = @_;
 	my $job = Plugins::AudioTimeMachine::Jobs::build($client, $mode, $p);
-	$job->{services} = 1 if Plugins::AudioTimeMachine::Services::available($client);
+	return $job unless Plugins::AudioTimeMachine::Services::available($client);
+	my $prefs = Plugins::AudioTimeMachine::Jobs::prefs();
+	my $cat = Plugins::AudioTimeMachine::HelperManager::catalogFile();
+	@$job{qw(services share src_own src_similar)} = (1, Plugins::AudioTimeMachine::Services::share(), map { $prefs->get("src_$_") // 1 } qw(own similar));
+	$job->{catalog_db} = $cat if -s $cat;
 	return $job;
 }
 
@@ -134,13 +142,16 @@ sub _feed {
 	_queue($client, $s, \@run, $st) if @run;
 	unless (@$todo) { delete $s->{feeding}; return $done ? $done->($st->{queued}) : undef }
 	my $want = shift @$todo;
-	Plugins::AudioTimeMachine::Services::find($client, $want, sub {
+	my $album = ($want->{kind} // '') eq 'album';   # an album of the catalog: one of its tracks, or all ([whole])
+	($album ? \&Plugins::AudioTimeMachine::Services::findAlbum : \&Plugins::AudioTimeMachine::Services::find)->($client, $want, sub {
 		my ($found, $why) = @_;
 		if ($found && $s->{mode} && $s->{epoch_id} == $epoch) {
-			_queue($client, $s, [ { type => 'url', url => $found->{url}, label => $want->{label},
-				key => Plugins::AudioTimeMachine::PlayerState::songKey($want->{artist}, $want->{title}) } ], $st);
+			my $key = $album ? Plugins::AudioTimeMachine::CatalogPick::albumKey($want->{artist}, $want->{title})
+				: Plugins::AudioTimeMachine::PlayerState::songKey($want->{artist}, $want->{title});
+			my @t = !$album ? ($found) : $want->{whole} ? @{ $found->{tracks} } : ((List::Util::shuffle(@{ $found->{tracks} }))[0]);
+			_queue($client, $s, [ map { { type => 'url', url => $_->{url}, label => $want->{label}, key => $key } } grep { $_ && $_->{url} } @t ], $st);
 		}
-		elsif ($log && !$found) { $log->info("audio time-machine: $want->{artist} - $want->{title}: $why") }
+		elsif ($log && !$found) { $log->info("audio time-machine: $want->{artist} - $want->{title}" . ($album ? ' (album)' : '') . ": $why") }
 		_feed($client, $epoch, $todo, $st, $done);
 	});
 }

@@ -33,6 +33,7 @@ sub initPlugin {
 	Plugins::AudioTimeMachine::HelperManager::init($log);
 	Plugins::AudioTimeMachine::Player::init($log);
 	Plugins::AudioTimeMachine::ServiceApi::init($log);
+	Plugins::AudioTimeMachine::ServiceAlbums::init($log);
 	Plugins::AudioTimeMachine::DayFinder::init($log);
 	Plugins::AudioTimeMachine::CatalogFinder::init($log);
 	Plugins::AudioTimeMachine::Commands::init();

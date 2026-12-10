@@ -55,7 +55,11 @@
 [% WRAPPER setting title="PLUGIN_AUDIOTIMEMACHINE_SERVICES" desc="PLUGIN_AUDIOTIMEMACHINE_SERVICES_DESC" %]
 <div>[% 'PLUGIN_AUDIOTIMEMACHINE_SVC_SHARE' | string %] [% PROCESS pick name="svc_share" list=choices.svc_share %]</div>
 [% FOREACH svc = ['qobuz', 'tidal', 'deezer', 'spotify'] %]<div>[% services.$svc | html %]: [% PROCESS pick name="svc_$svc" list=choices.${"svc_$svc"} %]</div>
-[% END %][% END %]
+[% END %]<div>[% 'PLUGIN_AUDIOTIMEMACHINE_SRC' | string %]</div>
+<div><label><input type="checkbox" name="pref_src_own" value="1" [% IF prefs.pref_src_own %]checked="checked"[% END %]> [% 'PLUGIN_AUDIOTIMEMACHINE_SRC_OWN' | string %]</label></div>
+<div><label><input type="checkbox" name="pref_src_similar" value="1" [% IF prefs.pref_src_similar %]checked="checked"[% END %]> [% 'PLUGIN_AUDIOTIMEMACHINE_SRC_SIMILAR' | string %]</label></div>
+<div class="prefDesc">[% 'PLUGIN_AUDIOTIMEMACHINE_SRC_DESC' | string %]</div>
+[% END %]
 
 [% WRAPPER setting title="PLUGIN_AUDIOTIMEMACHINE_INDEX" desc="PLUGIN_AUDIOTIMEMACHINE_INDEX_DESC" %]
 <div>[% IF index.status == 'ok' %][% index.indexed_tracks %] [% 'PLUGIN_AUDIOTIMEMACHINE_INDEX_TRACKS' | string %] [% index.exact_dates %] ([% index.exact_pct %]%)

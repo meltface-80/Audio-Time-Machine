@@ -10,6 +10,9 @@ package Plugins::AudioTimeMachine::Services;
 #   available($client)      whether any service to ask is signed in
 #   find($client, { artist, title, year }, $cb)   to [cb]: { url, title, artist, album, secs, date, service }, or
 #                                                 (undef, why)
+#   findAlbum($client, { artist, title, year }, $cb)   an album (ServiceAlbums.pm), asked of the services the same
+#                                                 way: to [cb]: { id, title, artist, date, tracks, service }, or
+#                                                 (undef, why)
 #   forget()                what was kept, dropped
 
 use strict;
@@ -17,6 +20,7 @@ use warnings;
 use Plugins::AudioTimeMachine::Jobs;
 use Plugins::AudioTimeMachine::Match;
 use Plugins::AudioTimeMachine::Normalizer;
+use Plugins::AudioTimeMachine::ServiceAlbums;
 use Plugins::AudioTimeMachine::ServiceApi;
 
 our @SERVICES = qw(qobuz tidal deezer spotify);
@@ -68,10 +72,10 @@ sub _keep {
 	$KEPT{$key} = { at => time(), found => $found };
 }
 
-sub find {
-	my ($client, $want, $cb) = @_;
-	my $key = _key($want);
-	return $cb->(undef, 'no artist and title') unless $key =~ /\S\t\S/;
+# [ask]->($service, $answer) of each service in turn, until one answers what is wanted; what is found, and what no
+# service has, kept under [key].
+sub _first {
+	my ($key, $ask, $cb) = @_;
 	if (my $k = $KEPT{$key}) {
 		my $age = time() - $k->{at};
 		return $cb->({ %{ $k->{found} } }) if $k->{found} && $age < FOUND_FOR;
@@ -87,9 +91,8 @@ sub find {
 			_keep($key, undef) unless grep { /did not answer|failed/ } @why;   # a service that didn't answer is asked again
 			return $cb->(undef, join('; ', @why) || 'not found on your services');
 		}
-		Plugins::AudioTimeMachine::ServiceApi::searchTracks($service, $client, $want->{artist}, $want->{title}, sub {
-			my ($tracks, $why) = @_;
-			my $best = $tracks ? _pick($want, $tracks) : undef;
+		$ask->($service, sub {
+			my ($best, $why) = @_;
 			if ($best) {
 				undef $next;
 				my $found = { %$best, service => $service };
@@ -101,6 +104,29 @@ sub find {
 		});
 	};
 	$next->();
+}
+
+sub find {
+	my ($client, $want, $cb) = @_;
+	my $key = _key($want);
+	return $cb->(undef, 'no artist and title') unless $key =~ /\S\t\S/;
+	_first($key, sub {
+		my ($service, $answer) = @_;
+		Plugins::AudioTimeMachine::ServiceApi::searchTracks($service, $client, $want->{artist}, $want->{title}, sub {
+			my ($tracks, $why) = @_;
+			$answer->($tracks ? _pick($want, $tracks) : undef, $why);
+		});
+	}, $cb);
+}
+
+sub findAlbum {
+	my ($client, $want, $cb) = @_;
+	my $key = _key($want);
+	return $cb->(undef, 'no artist and title') unless $key =~ /\S\t\S/;
+	_first("album\t$key", sub {
+		my ($service, $answer) = @_;
+		Plugins::AudioTimeMachine::ServiceAlbums::find($service, $client, $want, sub { my ($al, $why) = @_; $answer->($al || undef, $why) });
+	}, $cb);
 }
 
 1;

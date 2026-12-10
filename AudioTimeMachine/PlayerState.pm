@@ -16,7 +16,8 @@ package Plugins::AudioTimeMachine::PlayerState;
 #   quiet($client [, $secs])        the player's playlist events ignored for [secs] (2): the plugin's own changes
 #   ignoring($client)               1 while they are
 #   played($client, @ids)           tracks never chosen again in this start (the last 2000 kept): library ids, and
-#                                   songs from a streaming service as songKey()s
+#                                   songs from a streaming service as songKey()s, the catalog's albums as
+#                                   CatalogPick::albumKey()s
 #   songKey($artist, $title)        a song's key, as the resolver avoids it
 #   tick($client, $playing [, $now])   the drift clock moved on by the time played since the last tick (a gap over
 #                                   MAXGAP, as after the server slept, counts as MAXGAP)
@@ -75,7 +76,7 @@ sub resolve {
 	$s->{is_resolving} = 1;
 	my $epoch = $s->{epoch_id};
 	my %j = (%$job, epoch_id => $epoch, exclude_ids => [ grep { /^\d+$/ } @{ $s->{played} } ],
-		exclude_songs => [ grep { /^s:/ } @{ $s->{played} } ]);
+		exclude_songs => [ grep { /^[sa]:/ } @{ $s->{played} } ]);
 	Plugins::AudioTimeMachine::HelperManager::resolve($s->{id}, \%j, sub {
 		my ($m, $why) = @_;
 		# started again, stopped or forgotten since: the answer is dropped
@@ -99,7 +100,7 @@ sub ignoring { get(shift)->{ignore_until} >= time() ? 1 : 0 }
 sub played {
 	my ($client, @ids) = @_;
 	my $s = get($client);
-	for (grep { defined && /^(?:\d+|s:.+)$/s && !$s->{seen}{$_}++ } @ids) { push @{ $s->{played} }, $_ }
+	for (grep { defined && /^(?:\d+|[sa]:.+)$/s && !$s->{seen}{$_}++ } @ids) { push @{ $s->{played} }, $_ }
 	delete $s->{seen}{ shift @{ $s->{played} } } while @{ $s->{played} } > KEEP;
 }
 
