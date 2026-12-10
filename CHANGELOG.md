@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- An update keeps the date index as it is, unless the new version changes how the index is built: v0.0.2 and v0.0.3 rebuilt it after every update, re-reading the whole library, so its screen counted up from nothing again (the release days found were kept, and no album was asked about twice). A Lyrion scan still updates it, and it can be built again from its menu.
 - repo.xml points at v0.0.3's AudioTimeMachine.zip and its sha1, so Lyrion's Manage Plugins offers the update.
 
 ## v0.0.3
