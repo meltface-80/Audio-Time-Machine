@@ -1,7 +1,7 @@
 package Plugins::AudioTimeMachine::MusicBrainz;
 
-# MUSICBRAINZ, ASKED FOR AN ALBUM'S FIRST RELEASE DATE (spec v2 §2, tier 3). Used only inside the helper program
-# tm_db_indexer.pl, off Lyrion's thread, so it may wait: MusicBrainz asks for at most one request a second per
+# MUSICBRAINZ, ASKED FOR AN ALBUM'S FIRST RELEASE DATE (spec v2 §2, tier 3), AND AN ARTIST'S ALBUMS. Used only inside
+# the helper programs tm_db_indexer.pl and tm_catalog.pl, off Lyrion's thread, so it may wait: MusicBrainz asks for at most one request a second per
 # application, so requests leave 1.1 s apart. The application names itself with this plugin's address and nothing of
 # its user's. HTTPS needs IO::Socket::SSL, as Lyrion's own HTTPS does; without it, available() says why.
 #   new(ua => $agent, http => $client, wait => \&sleep)   http and wait only for tests
@@ -10,6 +10,11 @@ package Plugins::AudioTimeMachine::MusicBrainz;
 #   search($artist, $album, $year)      the first-release-date of the release group whose normalized title and
 #                                       artist are the album's (score 90 or more, and no later than [year] when given)
 # Each answers "YYYY-MM-DD" (or "YYYY-MM", "YYYY"), '' when MusicBrainz has no match, undef when it couldn't be asked.
+#   artist($name)                       the artist MusicBrainz has by that name (normalized, score 90 or more): its id,
+#                                       '' when none, undef when it couldn't be asked (tm_catalog.pl)
+#   albums($artistId)                   the artist's studio albums (release groups of type Album with no secondary
+#                                       type: no live albums, compilations, remixes...) that have a release date:
+#                                       [{ mbid, title, date }], undef when it couldn't be asked (tm_catalog.pl)
 
 use strict;
 use warnings;
@@ -99,6 +104,43 @@ sub _earlier {
 	return $ya < $yb if $ya != $yb;
 	return length($a) > length($b) if length($a) != length($b);
 	return $a lt $b;
+}
+
+our $MBID = qr/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+sub artist {
+	my ($self, $name) = @_;
+	my $na = Plugins::AudioTimeMachine::Normalizer::artist($name // '');
+	return '' unless length $na;
+	my $d = $self->_get('/artist/?query=' . _esc('artist:"' . _lucene($name) . '"') . '&fmt=json&limit=5');
+	return undef unless ref $d eq 'HASH';
+	for my $a (@{ $d->{artists} || [] }) {
+		next unless ($a->{score} // 0) >= 90 && ($a->{id} // '') =~ $MBID;
+		return lc $a->{id} if Plugins::AudioTimeMachine::Normalizer::artist($a->{name} // '') eq $na;
+	}
+	return '';
+}
+
+use constant PAGES => 3;   # at most 300 of an artist's albums
+
+sub albums {
+	my ($self, $id) = @_;
+	return [] unless defined $id && $id =~ $MBID;
+	my (@out, $offset);
+	for my $page (1 .. PAGES) {
+		$offset = ($page - 1) * 100;
+		my $d = $self->_get('/release-group?artist=' . lc($id) . "&type=album&fmt=json&limit=100&offset=$offset");
+		return undef unless ref $d eq 'HASH';
+		my $rgs = $d->{'release-groups'} || [];
+		for my $rg (@$rgs) {
+			next unless ($rg->{'primary-type'} // '') eq 'Album' && !@{ $rg->{'secondary-types'} || [] };
+			my $date = $rg->{'first-release-date'} // '';
+			next unless $date =~ /^\d{4}/ && ($rg->{id} // '') =~ $MBID;
+			push @out, { mbid => lc $rg->{id}, title => $rg->{title} // '', date => $date };
+		}
+		last if $offset + @$rgs >= ($d->{'release-group-count'} // 0) || !@$rgs;
+	}
+	return \@out;
 }
 
 1;

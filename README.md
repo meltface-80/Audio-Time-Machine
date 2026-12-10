@@ -70,6 +70,10 @@ Qobuz, TIDAL, Deezer and Spotify (Spotty) can play what your library hasn't, thr
 services are asked in the order set on the settings page (Qobuz, TIDAL, Deezer, Spotify unless you change it) until one
 has the song. Today that is a chart's songs you don't own; *From streaming services: Off* turns it off.
 
+For what plays from them next, the plugin keeps a catalog of albums you don't have, with their release days: your
+artists' albums and those of artists like the ones you have most of (from ListenBrainz), from Music & Artist
+Information when it is installed and from MusicBrainz. It is built off Lyrion's thread a little each hour.
+
 ## Bumpers
 
 Between years, a short bumper such as "December 10, 1973" is played. To speak it, the server needs espeak-ng, espeak, or
@@ -84,7 +88,9 @@ everything, or only to the era stations, each in its own era's sound. It is **of
 ## What it sends where
 
 - **MusicBrainz** receives artist and album names, or an album's MusicBrainz release id, for albums whose release day
-  is missing; through Music & Artist Information too, when it is installed.
+  is missing, and your artists' names, for the catalog of their albums; through Music & Artist Information too, when
+  it is installed.
+- **ListenBrainz** receives the MusicBrainz ids of the artists you have most of, for artists like them.
 - **Wikipedia** receives requests for its lists of number ones.
 - **Your streaming services** receive searches (artist and title) for songs your library hasn't, and lookups of the
   albums you added from them, through their own Lyrion plugins.

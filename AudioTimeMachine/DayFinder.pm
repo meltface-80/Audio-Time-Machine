@@ -9,7 +9,8 @@ package Plugins::AudioTimeMachine::DayFinder;
 # which takes them (IndexDays.pm). An album none could date is asked about again after a month; one whose plugin
 # didn't answer, at the next build.
 #   init($log)
-#   run()       the asking started: 1, or 0 when it is running already or there is nothing to ask
+#   run($then)  the asking started: 1, or 0 when it is running already or there is nothing to ask; [then]->() when it
+#               ends without building the index again (and at once when it doesn't start)
 #   running()
 
 use strict;
@@ -55,11 +56,13 @@ sub _write {
 }
 
 sub run {
-	return 0 if $run;
+	my $then = shift;
+	my $not = sub { $then->() if $then; 0 };
+	return $not->() if $run;
 	my $ask = _read(Plugins::AudioTimeMachine::HelperManager::askFile());
-	return 0 unless ref $ask eq 'ARRAY' && @$ask;
+	return $not->() unless ref $ask eq 'ARRAY' && @$ask;
 	my $found = _read(Plugins::AudioTimeMachine::HelperManager::foundFile());
-	$run = { ask => [ grep { ref $_ eq 'HASH' && $_->{key} } @$ask ], found => ref $found eq 'HASH' ? $found : {}, new => 0, done => 0 };
+	$run = { ask => [ grep { ref $_ eq 'HASH' && $_->{key} } @$ask ], found => ref $found eq 'HASH' ? $found : {}, new => 0, done => 0, then => $then };
 	$log->info('audio time-machine: asking about the release days of ' . scalar(@{ $run->{ask} }) . ' albums') if $log;
 	_next();
 	return 1;
@@ -85,7 +88,8 @@ sub _finish {
 	undef $run;
 	_write($r->{found});
 	$log->info("audio time-machine: release days found for $r->{new} of $r->{done} albums") if $log;
-	Plugins::AudioTimeMachine::Indexing::start() if $r->{new};   # the index takes them
+	if ($r->{new}) { Plugins::AudioTimeMachine::Indexing::start() }   # the index takes them (and then this runs again)
+	elsif ($r->{then}) { $r->{then}->() }
 }
 
 sub _day { my $d = shift // ''; $d =~ /^(\d{4})-(\d\d)-(\d\d)$/ && Plugins::AudioTimeMachine::Dates::valid($1, $2, $3) ? 1 : 0 }
