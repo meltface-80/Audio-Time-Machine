@@ -77,8 +77,7 @@ are shown on the player's screen instead.
 ## Era sound (experimental)
 
 Tracks can be played through Lyrion's own SoX as 1960s AM radio, 1980s FM radio or worn vinyl. You can apply this to
-everything, or only to the era stations, each in its own era's sound. It is **off** unless you choose it. It has not
-yet been heard on a real server. Files SoX can't read, such as AAC, play as they are.
+everything, or only to the era stations, each in its own era's sound. It is **off** unless you choose it. Files SoX can't read, such as AAC, play as they are.
 
 ## What it sends where
 
