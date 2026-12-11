@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A release is now published only after the real-Lyrion test passes on Lyrion 9.0, 9.1 and 9.2: the Release workflow runs it before it tags, as CI does on every push and pull request.
 - repo.xml points at v0.0.4's AudioTimeMachine.zip and its sha1, so Lyrion's Manage Plugins offers the update.
 
 ## v0.0.4

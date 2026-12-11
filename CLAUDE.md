@@ -27,8 +27,9 @@ If something is unclear, ask the owner. Do not decide on your own. Do not presum
   due, ask.
 * **A release is a merge of its own.** It is cut when there is a working version, by a release PR merged to `main`:
   it sets the version in `AudioTimeMachine/install.xml` and `Plugin.pm` and renames `## Unreleased` in `CHANGELOG.md`
-  to `## vX.Y.Z` (the first is `v0.0.1`). On that merge the Release workflow tags the commit `vX.Y.Z`, tests it,
-  builds `AudioTimeMachine.zip` and publishes the release with the zip.
+  to `## vX.Y.Z` (the first is `v0.0.1`). On that merge the Release workflow tests the commit (`prove -lr t`, and
+  the plugin in a real Lyrion 9.0, 9.1 and 9.2), tags it `vX.Y.Z`, builds `AudioTimeMachine.zip` and publishes the
+  release with the zip. Nothing is tagged or published unless every test is green.
 * **Nothing else tags.** Any other merge leaves the version as it is (already tagged, or with no section of its own),
   so the Release workflow releases nothing. No other workflow, hook or script creates a tag or release.
 * Any workflow that releases filters its tags:
@@ -66,6 +67,11 @@ If something is unclear, ask the owner. Do not decide on your own. Do not presum
 ## 5. Quality gates
 
 * **`prove -lr t` is green before every push**; CI runs it on every push and pull request.
+* **The real-Lyrion test is green before every merge and every release.** `xt/real-lyrion.t` installs the plugin's zip
+  into a real Lyrion, scans a library of tagged FLAC files, connects a squeezelite player and plays every feature as
+  Material does. CI runs it on Lyrion 9.0, 9.1 and 9.2 (`.github/workflows/real-lyrion.yml`) on every push and pull
+  request, and the Release workflow runs it again before it tags. It needs a Lyrion checkout (`LYRION_SRC`) and skips
+  without one, so a change to what Lyrion plays or shows is checked there, and gets a check of its own in it.
 * **A test proves something:** break the code once and watch the test fail before trusting it.
 * A test is never skipped, disabled or loosened to get green; find the cause.
 * Every module stays under 400 lines; a module that would grow past it is split first.

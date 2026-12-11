@@ -1,0 +1,35 @@
+name: Real Lyrion
+
+# The plugin installed from its zip into a real Lyrion (its own source, its own bundled Perl modules: none of the
+# system's), a library of FLAC files scanned, a squeezelite player, and every way to play used as Material uses it
+# (xt/real-lyrion.t), on each Lyrion the plugin is for. Called by Tests (every push and pull request) and by Release
+# (before it tags): nothing is released unless every run is green. It tags and publishes nothing itself.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  lyrion:
+    name: Real Lyrion ${{ matrix.lyrion }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        lyrion: ['9.0', '9.1', '9.2']
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lyrion's source
+        run: |
+          git clone -q --depth 1 --filter=blob:none --sparse --branch "public/${{ matrix.lyrion }}" https://github.com/LMS-Community/slimserver "$RUNNER_TEMP/slimserver"
+          cd "$RUNNER_TEMP/slimserver"
+          git sparse-checkout set --no-cone '/*' '!/CPAN/arch/*' '/CPAN/arch/5.38/' '!/Firmware/' '!/Bin/*' '/Bin/x86_64-linux/'
+          git log --oneline -1
+      - name: A player, a FLAC encoder and a voice
+        run: |
+          sudo apt-get update && sudo apt-get install -y squeezelite flac espeak-ng
+          sudo systemctl disable --now squeezelite || true
+      - name: The plugin in a real Lyrion
+        run: LYRION_SRC="$RUNNER_TEMP/slimserver" prove -v xt
